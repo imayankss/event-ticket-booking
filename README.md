@@ -4,16 +4,27 @@ A full-stack event ticket booking app built test-first for the Incubyte TDD kata
 
 **Live demo:** _coming soon_
 
-![Events dashboard](docs/screenshots/2-events.png)
+![Events dashboard](docs/screenshots/03-events.png)
 
 ## Features
 
-- **Auth:** register and log in with JWT. Passwords are hashed with bcrypt. Five failed logins lock an email for 15 minutes.
-- **Events:** list upcoming events, and search by name, venue, category, date range and price range.
-- **Admin:** add, edit and delete events, and add seats. The admin account is created from environment variables, so nobody can register as an admin.
-- **Bookings:** book 1 or more tickets, see your bookings, and cancel before the event starts. Tickets go back to the event when you cancel.
-- **Safe under load:** simultaneous buyers can never oversell, and double clicks or retries never create duplicate bookings (see [Concurrency design](#concurrency-design)).
-- **Responsive UI:** a clean, minimal React + Tailwind SPA that works on mobile.
+**For attendees**
+- Register and log in with JWT. Passwords are hashed with bcrypt, and five failed logins lock an email for 15 minutes.
+- Browse upcoming events with category chips, a hero search, and filters for venue, date range and price range.
+- Event pages with a cover image, description, live countdown, "selling fast" alerts, a map link and sharing.
+- Book with a live price breakdown and optional promo code, up to the event's per-order limit.
+- My Bookings with upcoming and past tabs, cancellation before the event, and printable **QR e-tickets**.
+
+**For organizers (admin)**
+- Add, edit, duplicate and delete events, and add seats. The admin account comes from env vars, so nobody can register as admin.
+- **Dashboard:** revenue, tickets sold, bookings, and occupancy per event, plus an attendee **CSV export**.
+- **Door check-in:** scan the ticket QR with a phone camera (or type the code). A ticket can only be admitted once.
+- **Promo codes:** percent or fixed discounts with usage limits and expiry.
+
+**Under the hood**
+- Simultaneous buyers can never oversell, double clicks never double book, and promo limits hold under load (see [Concurrency design](#concurrency-design)).
+- Redis caches the event list and powers login rate limiting.
+- A responsive SPA with dark mode by default and a light theme toggle.
 
 ## Tech stack
 
@@ -34,6 +45,8 @@ server/src/
   auth.ts         register, login, JWT middleware, login rate limiting
   events.ts       event CRUD, search, add-seats, cached upcoming list
   bookings.ts     book, my bookings, cancel
+  promos.ts       promo codes and atomic redemption
+  admin.ts        dashboard stats, check-in, CSV export
   cache.ts        KeyValueStore interface: Upstash Redis or in-memory
   db.ts           pool, transactions, schema + admin bootstrap
   schema.ts       SQL schema (idempotent)
@@ -54,13 +67,19 @@ All endpoints except auth need `Authorization: Bearer <token>`. Errors are `{ "e
 | POST | `/api/auth/login` | anyone | `{ email, password }` |
 | GET | `/api/events` | user | upcoming events, cached 60s |
 | GET | `/api/events/search` | user | `?name=&venue=&category=&from=&to=&minPrice=&maxPrice=` |
-| POST | `/api/events` | admin | `{ code, name, venue, category, startsAt, price, seatsAvailable }` |
+| GET | `/api/events/:id` | user | one event |
+| POST | `/api/events` | admin | `{ code, name, venue, category, startsAt, price, seatsAvailable, description?, imageUrl?, maxPerOrder? }` |
 | PUT | `/api/events/:id` | admin | any subset of the fields above |
 | DELETE | `/api/events/:id` | admin | |
-| POST | `/api/events/:id/book` | user | `{ tickets }`, optional `Idempotency-Key` header |
+| POST | `/api/events/:id/book` | user | `{ tickets, promoCode? }`, optional `Idempotency-Key` header |
 | POST | `/api/events/:id/add-seats` | admin | `{ seats }` |
 | GET | `/api/bookings/me` | user | your bookings, newest first |
 | POST | `/api/bookings/:id/cancel` | owner | only before the event starts |
+| GET | `/api/promo-codes/:code` | user | preview a promo code |
+| GET | `/api/admin/stats` | admin | revenue, tickets sold, occupancy |
+| POST | `/api/admin/check-in` | admin | `{ ticketCode }`, rejects repeats and cancelled tickets |
+| GET | `/api/admin/events/:id/attendees.csv` | admin | attendee export |
+| GET, POST | `/api/admin/promo-codes` | admin | list or create `{ code, kind, amount, maxUses?, expiresAt? }` |
 
 ## Concurrency design
 
@@ -70,7 +89,8 @@ Seats are a count per event, so the booking path only needs to guarantee two thi
    `UPDATE events SET seats_available = seats_available - $n WHERE id = $id AND seats_available >= $n AND starts_at > now()`
    inside a transaction with the booking insert. Postgres row-locks the event, so simultaneous buyers queue on that row, and each re-checks the seat count after the previous one commits. A `CHECK (seats_available >= 0)` constraint is the last line of defence.
 2. **Idempotency keys.** The UI sends a random `Idempotency-Key` per booking attempt. A unique index on `(user_id, idempotency_key)` means a retry or a double click returns the original booking instead of creating a new one, even when both requests arrive at the same instant.
-3. **Proven by tests.** `server/tests/concurrency.test.ts` fires 50 buyers at 20 seats at once and asserts exactly 20 bookings and 0 seats left. It also sends 5 identical keyed requests at once and asserts a single booking.
+3. **The same pattern everywhere it matters.** Promo redemption (`uses < max_uses`) and door check-in (`checked_in_at IS NULL`) are also single conditional UPDATEs, so usage limits and "admit once" hold under contention.
+4. **Proven by tests.** `server/tests/concurrency.test.ts` fires 50 buyers at 20 seats at once and asserts exactly 20 bookings and 0 seats left. It also sends 5 identical keyed requests at once and asserts a single booking, and `promo.test.ts` has 5 buyers race for a 2-use promo code.
 
 **How this would grow (not built, by design).** With a payment step, a BookMyShow-style hold would fit in front of step 1: decrement seats into a `holds` row with an `expires_at`, keep a Redis key with the same TTL for fast lookups, and have a sweeper (or the next booking) return expired holds to the pool. An IRCTC-style waitlist would add a `waitlisted` status and, inside the cancel transaction, confirm the oldest waitlisted bookings that now fit. Both reuse the same atomic update and idempotency key.
 
@@ -113,7 +133,7 @@ npm run typecheck         # TypeScript across API and SPA
 
 ## Test report
 
-70 / 70 tests pass, with about 95% line coverage. See the full report in [docs/test-report.md](docs/test-report.md).
+101 / 101 tests pass, with about 96% line coverage. See the full report in [docs/test-report.md](docs/test-report.md).
 
 ## Deployment (Vercel)
 
@@ -125,10 +145,13 @@ npm run typecheck         # TypeScript across API and SPA
 
 | | |
 | --- | --- |
-| ![Sign up](docs/screenshots/1-register.png) | ![Events](docs/screenshots/2-events.png) |
-| ![Booking dialog](docs/screenshots/3-book-modal.png) | ![My bookings](docs/screenshots/4-my-bookings.png) |
-| ![Search](docs/screenshots/5-search.png) | ![Admin view](docs/screenshots/6-admin.png) |
-| ![Add event](docs/screenshots/7-admin-new-event.png) | ![Mobile](docs/screenshots/8-mobile.png) |
+| ![Landing page](docs/screenshots/01-landing.png)<br>Landing page | ![Events](docs/screenshots/03-events.png)<br>Events |
+| ![Event page](docs/screenshots/04-event-detail.png)<br>Event page | ![Booking with promo code](docs/screenshots/05-book-modal.png)<br>Booking with promo code |
+| ![My bookings](docs/screenshots/06-my-bookings.png)<br>My bookings | ![QR e-ticket](docs/screenshots/07-qr-ticket.png)<br>QR e-ticket |
+| ![Organizer dashboard](docs/screenshots/13-dashboard.png)<br>Organizer dashboard | ![Door check-in](docs/screenshots/14-check-in.png)<br>Door check-in |
+| ![Duplicate check-in blocked](docs/screenshots/15-check-in-duplicate.png)<br>Duplicate check-in blocked | ![Promo codes](docs/screenshots/16-promos.png)<br>Promo codes |
+| ![Admin event controls](docs/screenshots/09-admin.png)<br>Admin event controls | ![Light theme](docs/screenshots/11-light-mode.png)<br>Light theme |
+| ![Mobile](docs/screenshots/12-mobile.png)<br>Mobile | |
 
 ## My AI Usage
 
@@ -138,8 +161,8 @@ npm run typecheck         # TypeScript across API and SPA
 
 - Generating boilerplate: project scaffold, Jest/Postgres test setup, Vite + Tailwind setup and the Vercel entry point.
 - Writing tests: drafting the failing test suites for each business rule before implementation.
-- Debugging: for example, tracking down a connection-pool deadlock in the 50-buyer concurrency test, a Postgres type-inference error in the booking insert, and a Tailwind v4 `@apply` build error.
-- Reviewing design options, such as the concurrency approach (atomic update and idempotency keys versus seat holds and waitlists).
+- Debugging: for example, tracking down a connection-pool deadlock in the 50-buyer concurrency test, a Postgres type-inference error in the booking insert, a Tailwind v4 `@apply` build error, and promo codes leaking between tests.
+- Reviewing design options, such as the concurrency approach (atomic update and idempotency keys versus seat holds and waitlists), and studying an open-source event platform for feature ideas (no code was copied).
 
 Commits where AI did this work carry a `Co-authored-by` trailer.
 
