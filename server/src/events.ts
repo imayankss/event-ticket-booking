@@ -82,3 +82,37 @@ eventsRouter.post('/', requireAdmin, async (req, res) => {
     .catch(rejectDuplicateCode(e.code));
   res.status(201).json(rows[0]);
 });
+
+/** Maps API field names to database columns for partial updates. */
+const COLUMNS: Record<string, string> = {
+  code: 'code', name: 'name', venue: 'venue', category: 'category',
+  startsAt: 'starts_at', price: 'price', seatsAvailable: 'seats_available',
+};
+
+/** Parses an `:id` route param; anything that isn't an integer can't match a row. */
+export const parseId = (raw: string, what = 'Event') => {
+  const id = Number(raw);
+  if (!Number.isInteger(id)) throw new HttpError(404, `${what} not found`);
+  return id;
+};
+
+eventsRouter.put('/:id', requireAdmin, async (req, res) => {
+  const changes = Object.entries(eventSchema.partial().parse(req.body));
+  if (!changes.length) throw new HttpError(400, 'Nothing to update');
+
+  const set = changes.map(([field], i) => `${COLUMNS[field]} = $${i + 2}`).join(', ');
+  const { rows } = await pool
+    .query(`UPDATE events SET ${set} WHERE id = $1 RETURNING ${EVENT_COLUMNS}`, [
+      parseId(req.params.id),
+      ...changes.map(([, value]) => value),
+    ])
+    .catch(rejectDuplicateCode(req.body.code));
+  if (!rows[0]) throw new HttpError(404, 'Event not found');
+  res.json(rows[0]);
+});
+
+eventsRouter.delete('/:id', requireAdmin, async (req, res) => {
+  const { rowCount } = await pool.query('DELETE FROM events WHERE id = $1', [parseId(req.params.id)]);
+  if (!rowCount) throw new HttpError(404, 'Event not found');
+  res.status(204).end();
+});
