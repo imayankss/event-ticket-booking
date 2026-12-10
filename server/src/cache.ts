@@ -55,4 +55,6 @@ export class MemoryStore implements KeyValueStore {
   }
 }
 
-export const store: KeyValueStore = process.env.UPSTASH_REDIS_REST_URL ? new RedisStore() : new MemoryStore();
+// Upstash's own env names, or the KV_* names the Vercel Marketplace integration injects.
+const { UPSTASH_REDIS_REST_URL, KV_REST_API_URL } = process.env;
+export const store: KeyValueStore = UPSTASH_REDIS_REST_URL || KV_REST_API_URL ? new RedisStore() : new MemoryStore();
