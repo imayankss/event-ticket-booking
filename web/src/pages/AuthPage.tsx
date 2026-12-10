@@ -32,10 +32,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   );
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-accent/5 to-bg p-4">
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4">
         <div>
-          <h1 className="text-2xl font-black">🎟️ Ticketly</h1>
+          <h1 className="text-2xl font-bold tracking-tight">ticket<span className="text-accent">ly</span></h1>
           <p className="text-sm text-muted">{isLogin ? 'Welcome back! Log in to book events.' : 'Create an account to start booking.'}</p>
         </div>
         {!isLogin && field('name', 'Name')}

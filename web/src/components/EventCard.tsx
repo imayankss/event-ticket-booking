@@ -12,21 +12,28 @@ interface Props {
 export function EventCard({ event, isAdmin, onBook, onEdit, onAddSeats, onDelete }: Props) {
   const soldOut = event.seatsAvailable === 0;
   const started = hasStarted(event.startsAt);
+  const date = new Date(event.startsAt);
 
   return (
-    <article className="card flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
-        <span className="badge">{event.category}</span>
-        <span className="font-mono text-xs text-muted">{event.code}</span>
-      </div>
-      <div>
-        <h3 className="text-lg leading-tight font-bold">{event.name}</h3>
-        <p className="text-sm text-muted">📍 {event.venue}</p>
-        <p className="text-sm text-muted">🗓️ {formatDate(event.startsAt)}</p>
+    <article className="card flex flex-col gap-4 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-accent/5">
+      <div className="flex items-start gap-4">
+        <div className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-accent/5 py-2 text-accent">
+          <span className="text-[11px] font-semibold uppercase">{date.toLocaleString(undefined, { month: 'short' })}</span>
+          <span className="text-2xl leading-none font-bold">{date.getDate()}</span>
+        </div>
+        <div className="min-w-0">
+          <div className="mb-1 flex items-center gap-2">
+            <span className="badge">{event.category}</span>
+            <span className="truncate font-mono text-[11px] text-muted">{event.code}</span>
+          </div>
+          <h3 className="text-lg leading-snug font-semibold">{event.name}</h3>
+          <p className="text-sm text-muted">{event.venue}</p>
+          <p className="text-sm text-muted">{formatDate(event.startsAt)}</p>
+        </div>
       </div>
       <div className="mt-auto flex items-end justify-between">
         <div>
-          <p className="text-xl font-black">{formatPrice(event.price)}</p>
+          <p className="text-xl font-bold">{event.price === 0 ? 'Free' : formatPrice(event.price)}</p>
           <p className={`text-xs ${soldOut ? 'text-danger' : 'text-muted'}`}>
             {soldOut ? 'Sold out' : `${event.seatsAvailable} seats left`}
           </p>

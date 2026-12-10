@@ -9,7 +9,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-surface/80 backdrop-blur">
       <nav className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
-        <span className="text-lg font-black tracking-tight">🎟️ Ticketly</span>
+        <span className="text-lg font-bold tracking-tight">ticket<span className="text-accent">ly</span></span>
         <NavLink to="/" end className={linkClass}>Events</NavLink>
         <NavLink to="/bookings" className={linkClass}>My Bookings</NavLink>
         <span className="ml-auto hidden text-sm text-muted sm:block">

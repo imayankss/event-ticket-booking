@@ -63,7 +63,7 @@ export function EventsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black">Upcoming events</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Upcoming events</h1>
           <p className="text-muted">Find something great and grab your seats.</p>
         </div>
         {isAdmin && <button className="btn-primary" onClick={() => setDialog({ kind: 'create' })}>+ New event</button>}
