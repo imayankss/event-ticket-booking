@@ -24,13 +24,14 @@ export interface Booking {
 }
 
 /** Calls the API with the stored token and turns `{ error }` responses into thrown Errors. */
-export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function api<T>(path: string, method = 'GET', body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   const token = localStorage.getItem('token');
   const res = await fetch(`/api${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
       ...(token && { Authorization: `Bearer ${token}` }),
+      ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

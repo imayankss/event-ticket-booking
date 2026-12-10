@@ -21,7 +21,8 @@ const eventsPath = (f: Filters) => {
 };
 
 type Dialog =
-  | { kind: 'book' | 'edit' | 'seats'; event: Event }
+  | { kind: 'book'; event: Event; key: string } // one Idempotency-Key per booking attempt
+  | { kind: 'edit' | 'seats'; event: Event }
   | { kind: 'create' }
   | null;
 
@@ -92,7 +93,7 @@ export function EventsPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {events.map((event) => (
           <EventCard key={event.id} event={event} isAdmin={isAdmin}
-            onBook={() => setDialog({ kind: 'book', event })}
+            onBook={() => setDialog({ kind: 'book', event, key: crypto.randomUUID() })}
             onEdit={() => setDialog({ kind: 'edit', event })}
             onAddSeats={() => setDialog({ kind: 'seats', event })}
             onDelete={() => remove(event)} />
@@ -104,7 +105,7 @@ export function EventsPage() {
           <NumberPrompt label="Tickets" max={dialog.event.seatsAvailable} submitLabel="Confirm booking"
             summary={(n) => <p className="text-sm text-muted">Total: <b className="text-ink">{formatPrice(n * dialog.event.price)}</b></p>}
             onSubmit={async (tickets) => {
-              await api(`/events/${dialog.event.id}/book`, 'POST', { tickets });
+              await api(`/events/${dialog.event.id}/book`, 'POST', { tickets }, { 'Idempotency-Key': dialog.key });
               navigate('/bookings');
             }} />
         </Modal>
