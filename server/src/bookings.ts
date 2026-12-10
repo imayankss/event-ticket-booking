@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { PoolClient } from 'pg';
 import { z } from 'zod';
 import { pool, withTransaction } from './db';
 import { HttpError } from './errors';
@@ -19,34 +20,56 @@ const findBooking = async (id: number) =>
 
 export const bookingsRouter = Router();
 
+/** Explains why the conditional seat update matched no row. Always throws. */
+async function rejectBooking(db: PoolClient, eventId: number, tickets: number): Promise<never> {
+  const { rows } = await db.query(
+    'SELECT seats_available AS seats, starts_at <= now() AS started FROM events WHERE id = $1',
+    [eventId],
+  );
+  const event = rows[0];
+  if (!event) throw new HttpError(404, 'Event not found');
+  if (event.started) throw new HttpError(400, 'This event has already started');
+  if (event.seats === 0) throw new HttpError(400, 'This event is sold out');
+  throw new HttpError(400, `Only ${event.seats} seats are available, you asked for ${tickets}`);
+}
+
 bookingsRouter.post('/events/:id/book', async (req, res) => {
   const { tickets } = bookSchema.parse(req.body);
   const eventId = parseId(req.params.id, 'Event');
+  const userId = req.user!.id;
+  const key = req.get('Idempotency-Key') ?? null;
 
-  // Lock the event row so concurrent bookings can't both take the last seats.
-  const bookingId = await withTransaction(async (db) => {
-    const { rows } = await db.query(
-      `SELECT price, seats_available AS seats, starts_at <= now() AS started
-       FROM events WHERE id = $1 FOR UPDATE`,
-      [eventId],
-    );
-    const event = rows[0];
-    if (!event) throw new HttpError(404, 'Event not found');
-    if (event.started) throw new HttpError(400, 'This event has already started');
-    if (event.seats === 0) throw new HttpError(400, 'This event is sold out');
-    if (tickets > event.seats) throw new HttpError(400, `Only ${event.seats} seats are available`);
+  const findByKey = async (): Promise<number | undefined> =>
+    (await pool.query('SELECT id FROM bookings WHERE user_id = $1 AND idempotency_key = $2', [userId, key]))
+      .rows[0]?.id;
 
-    await db.query('UPDATE events SET seats_available = seats_available - $2 WHERE id = $1', [eventId, tickets]);
-    const inserted = await db.query(
-      `INSERT INTO bookings (user_id, event_id, tickets, total_price)
-       VALUES ($1, $2, $3::int, $4::numeric * $3::int) RETURNING id`,
-      [req.user!.id, eventId, tickets, event.price],
-    );
-    return inserted.rows[0].id;
-  });
+  let bookingId = key ? await findByKey() : undefined;
+  if (!bookingId) {
+    bookingId = await withTransaction(async (db) => {
+      // One atomic check-and-decrement. Postgres locks the event row, so simultaneous buyers
+      // queue here and each re-checks the seat count only after the previous one commits.
+      const { rows } = await db.query(
+        `UPDATE events SET seats_available = seats_available - $2
+         WHERE id = $1 AND seats_available >= $2 AND starts_at > now() RETURNING price`,
+        [eventId, tickets],
+      );
+      if (!rows[0]) return rejectBooking(db, eventId, tickets);
+
+      const inserted = await db.query(
+        `INSERT INTO bookings (user_id, event_id, tickets, total_price, idempotency_key)
+         VALUES ($1, $2, $3::int, $4::numeric * $3::int, $5) RETURNING id`,
+        [userId, eventId, tickets, rows[0].price, key],
+      );
+      return inserted.rows[0].id;
+    }).catch((err) => {
+      // A concurrent request with the same key committed first; ours rolled back, so return theirs.
+      if (err.code === '23505' && key) return findByKey();
+      throw err;
+    });
+  }
 
   await invalidateEvents();
-  res.status(201).json(await findBooking(bookingId));
+  res.status(201).json(await findBooking(bookingId!));
 });
 
 bookingsRouter.get('/bookings/me', async (req, res) => {

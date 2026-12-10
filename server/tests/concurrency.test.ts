@@ -25,7 +25,7 @@ describe('booking under heavy contention', () => {
     expect(results.filter((r) => r.status === 400)).toHaveLength(30);
     expect(await seatsLeft(event.id)).toBe(0);
     expect(await countBookings()).toBe(20);
-  });
+  }, 30_000); // 50 bcrypt signups take a few seconds
 });
 
 describe('Idempotency-Key', () => {
