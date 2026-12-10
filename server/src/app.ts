@@ -1,5 +1,6 @@
 import express from 'express';
-import { authRouter, requireAuth } from './auth';
+import { adminRouter } from './admin';
+import { authRouter, requireAdmin, requireAuth } from './auth';
 import { bookingsRouter } from './bookings';
 import { ensureSchema } from './db';
 import { errorHandler } from './errors';
@@ -19,6 +20,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/events', requireAuth, eventsRouter);
+app.use('/api/admin', requireAuth, requireAdmin, adminRouter);
 app.use('/api', requireAuth, bookingsRouter);
 
 app.use(errorHandler);
