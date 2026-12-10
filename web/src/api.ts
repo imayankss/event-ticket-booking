@@ -1,0 +1,49 @@
+export type Category = 'concert' | 'conference' | 'sports' | 'theatre';
+export const CATEGORIES: Category[] = ['concert', 'conference', 'sports', 'theatre'];
+
+export interface User { id: number; name: string; email: string; role: 'user' | 'admin' }
+
+export interface Event {
+  id: number;
+  code: string;
+  name: string;
+  venue: string;
+  category: Category;
+  startsAt: string;
+  price: number;
+  seatsAvailable: number;
+}
+
+export interface Booking {
+  id: number;
+  tickets: number;
+  totalPrice: number;
+  status: 'confirmed' | 'cancelled';
+  bookedAt: string;
+  event: Pick<Event, 'id' | 'name' | 'venue' | 'category' | 'startsAt'>;
+}
+
+/** Calls the API with the stored token and turns `{ error }` responses into thrown Errors. */
+export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const token = localStorage.getItem('token');
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? 'Something went wrong');
+  return data;
+}
+
+export const hasStarted = (startsAt: string) => new Date(startsAt) <= new Date();
+
+export const formatDate = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+export const formatPrice = (amount: number) =>
+  amount.toLocaleString(undefined, { style: 'currency', currency: 'INR' });

@@ -9,7 +9,8 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "noEmit": true,
-    "types": ["jest", "node"]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["jest", "node", "vite/client"]
   },
   "include": ["server", "api", "web/src"]
 }
