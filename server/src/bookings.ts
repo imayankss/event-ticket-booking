@@ -10,7 +10,7 @@ const bookSchema = z.object({ tickets: positiveInt('Tickets') });
 
 /** A booking in the API's shape, with a summary of its event. */
 const BOOKING_SELECT = `
-  SELECT b.id, b.tickets, b.total_price::float8 AS "totalPrice", b.status, b.booked_at AS "bookedAt",
+  SELECT b.id, b.ticket_code AS "ticketCode", b.tickets, b.total_price::float8 AS "totalPrice", b.status, b.booked_at AS "bookedAt",
     json_build_object('id', e.id, 'name', e.name, 'venue', e.venue,
       'category', e.category, 'startsAt', e.starts_at) AS event
   FROM bookings b JOIN events e ON e.id = b.event_id`;

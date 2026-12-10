@@ -35,6 +35,11 @@ ALTER TABLE events ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''
 ALTER TABLE events ADD COLUMN IF NOT EXISTS image_url TEXT;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS max_per_order INTEGER NOT NULL DEFAULT 10 CHECK (max_per_order >= 1);
 
+-- Short code printed on the QR ticket, e.g. 3F9A-C21B.
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS ticket_code TEXT NOT NULL
+  DEFAULT upper(substr(md5(random()::text), 1, 4) || '-' || substr(md5(random()::text), 1, 4));
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_ticket_code ON bookings (ticket_code);
+
 -- Retried or double-clicked bookings carry the same key and resolve to one booking.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS bookings_user_idempotency_key ON bookings (user_id, idempotency_key);
