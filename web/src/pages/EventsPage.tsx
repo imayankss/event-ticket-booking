@@ -21,7 +21,7 @@ const eventsPath = (f: Filters) => {
   return params.size ? `/events/search?${params}` : '/events';
 };
 
-type Dialog = { kind: 'book' | 'edit' | 'seats'; event: Event } | { kind: 'create' } | null;
+type Dialog = { kind: 'book' | 'edit' | 'seats' | 'copy'; event: Event } | { kind: 'create' } | null;
 
 export function EventsPage() {
   const { user } = useAuth();
@@ -103,6 +103,7 @@ export function EventsPage() {
             onBook={() => setDialog({ kind: 'book', event })}
             onEdit={() => setDialog({ kind: 'edit', event })}
             onAddSeats={() => setDialog({ kind: 'seats', event })}
+            onDuplicate={() => setDialog({ kind: 'copy', event })}
             onDelete={() => remove(event)} />
         ))}
       </div>
@@ -121,9 +122,10 @@ export function EventsPage() {
             onSubmit={(seats) => api(`/events/${dialog.event.id}/add-seats`, 'POST', { seats }).then(() => done(`Added ${seats} seats`))} />
         </Modal>
       )}
-      {(dialog?.kind === 'create' || dialog?.kind === 'edit') && (
-        <Modal title={dialog.kind === 'edit' ? 'Edit event' : 'New event'} onClose={() => setDialog(null)}>
+      {(dialog?.kind === 'create' || dialog?.kind === 'edit' || dialog?.kind === 'copy') && (
+        <Modal title={{ create: 'New event', edit: 'Edit event', copy: 'Duplicate event' }[dialog.kind]} onClose={() => setDialog(null)}>
           <EventForm event={dialog.kind === 'edit' ? dialog.event : undefined}
+            copyOf={dialog.kind === 'copy' ? dialog.event : undefined}
             onSaved={() => done(dialog.kind === 'edit' ? 'Event updated' : 'Event created')} />
         </Modal>
       )}

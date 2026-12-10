@@ -19,6 +19,7 @@ export function TicketModal({ booking, onClose }: { booking: Booking; onClose: (
             <p className="text-xs text-slate-500 uppercase">Ticket code</p>
             <p className="font-mono text-lg font-bold">{booking.ticketCode}</p>
             <p>{booking.tickets} × admit · {formatPrice(booking.totalPrice)}</p>
+            {booking.checkedInAt && <p className="text-xs font-semibold text-green-600">Checked in {formatDate(booking.checkedInAt)}</p>}
           </div>
         </div>
       </div>

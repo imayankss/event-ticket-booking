@@ -22,6 +22,9 @@ export interface Booking {
   ticketCode: string;
   tickets: number;
   totalPrice: number;
+  discount: number;
+  promoCode: string | null;
+  checkedInAt: string | null;
   status: 'confirmed' | 'cancelled';
   bookedAt: string;
   event: Pick<Event, 'id' | 'name' | 'venue' | 'category' | 'startsAt'>;

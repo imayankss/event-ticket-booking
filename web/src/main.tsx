@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth';
 import { Navbar } from './components/Navbar';
+import { AdminPage } from './pages/admin/AdminPage';
 import { AuthPage } from './pages/AuthPage';
 import { EventDetailPage } from './pages/EventDetailPage';
 import { EventsPage } from './pages/EventsPage';
@@ -32,6 +33,7 @@ function App() {
           <Route path="/" element={<EventsPage />} />
           <Route path="/events/:id" element={<EventDetailPage />} />
           <Route path="/bookings" element={<MyBookingsPage />} />
+          {user.role === 'admin' && <Route path="/admin" element={<AdminPage />} />}
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

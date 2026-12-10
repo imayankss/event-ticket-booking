@@ -14,6 +14,7 @@ export function Navbar() {
         <span className="text-lg font-bold tracking-tight">ticket<span className="text-accent">ly</span></span>
         <NavLink to="/" end className={linkClass}>Events</NavLink>
         <NavLink to="/bookings" className={linkClass}>My Bookings</NavLink>
+        {user!.role === 'admin' && <NavLink to="/admin" className={linkClass}>Organizer</NavLink>}
         <div className="ml-auto flex items-center gap-2">
           <span className="mr-2 hidden text-sm text-muted md:block">
             {user!.name} {user!.role === 'admin' && <span className="badge ml-1">admin</span>}

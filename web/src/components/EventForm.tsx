@@ -15,9 +15,14 @@ const toLocalInput = (iso: string) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
-/** Admin form to add a new event or edit an existing one. */
-export function EventForm({ event, onSaved }: { event?: Event; onSaved: () => void }) {
-  const [draft, setDraft] = useState<Draft>(event ? { ...event, startsAt: toLocalInput(event.startsAt) } : empty);
+/** Admin form to add a new event, edit one, or create a copy of one (`copyOf`). */
+export function EventForm({ event, copyOf, onSaved }: { event?: Event; copyOf?: Event; onSaved: () => void }) {
+  const source = event ?? copyOf;
+  const [draft, setDraft] = useState<Draft>(
+    source
+      ? { ...source, code: copyOf ? `${copyOf.code}-COPY` : source.code, startsAt: toLocalInput(source.startsAt) }
+      : empty,
+  );
   const [error, setError] = useState('');
 
   const set = (key: keyof Draft, value: string | number | null) => setDraft({ ...draft, [key]: value });
