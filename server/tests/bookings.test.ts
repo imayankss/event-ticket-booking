@@ -184,3 +184,14 @@ describe('per-order limit', () => {
     expect(await seatsOf(event.id)).toBe(100);
   });
 });
+
+describe('ticket code', () => {
+  it('gives every booking a unique, human-friendly ticket code for its QR ticket', async () => {
+    const event = await createEvent();
+    const auth = await userAuth();
+    const [a, b] = [(await book(event.id, auth, 1)).body, (await book(event.id, auth, 1)).body];
+
+    expect(a.ticketCode).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    expect(a.ticketCode).not.toBe(b.ticketCode);
+  });
+});
