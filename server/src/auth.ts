@@ -14,6 +14,11 @@ const registerSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
+const loginSchema = z.object({
+  email: z.string().toLowerCase(),
+  password: z.string(),
+});
+
 const signToken = (user: AuthUser) =>
   jwt.sign(user, process.env.JWT_SECRET!, { expiresIn: '7d' });
 
@@ -29,4 +34,17 @@ authRouter.post('/register', async (req, res) => {
   );
   if (!rows[0]) throw new HttpError(409, 'Email is already registered');
   res.status(201).json({ token: signToken(rows[0]), user: rows[0] });
+});
+
+authRouter.post('/login', async (req, res) => {
+  const { email, password } = loginSchema.parse(req.body);
+  const { rows } = await pool.query(
+    'SELECT id, name, email, role, password_hash FROM users WHERE email = $1',
+    [email],
+  );
+  const { password_hash, ...user } = rows[0] ?? {};
+  if (!rows[0] || !(await bcrypt.compare(password, password_hash))) {
+    throw new HttpError(401, 'Invalid email or password');
+  }
+  res.json({ token: signToken(user), user });
 });

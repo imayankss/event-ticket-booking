@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Pool } from 'pg';
@@ -5,10 +6,21 @@ import { Pool } from 'pg';
 /** Shared connection pool. Neon connection strings carry `sslmode=require`. */
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 
-let ready: Promise<unknown> | undefined;
+/** Creates the admin account from ADMIN_EMAIL / ADMIN_PASSWORD if it doesn't exist yet. */
+export async function seedAdmin() {
+  const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) return;
+  await pool.query(
+    `INSERT INTO users (name, email, password_hash, role) VALUES ('Admin', $1, $2, 'admin')
+     ON CONFLICT (email) DO NOTHING`,
+    [ADMIN_EMAIL.toLowerCase(), await bcrypt.hash(ADMIN_PASSWORD, 10)],
+  );
+}
 
-/** Creates tables once per process (cold start). Safe to call repeatedly. */
+let ready: Promise<void> | undefined;
+
+/** Creates tables and the admin once per process (cold start). Safe to call repeatedly. */
 export function ensureSchema() {
-  ready ??= pool.query(readFileSync(join(__dirname, 'schema.sql'), 'utf8'));
+  ready ??= pool.query(readFileSync(join(__dirname, 'schema.sql'), 'utf8')).then(seedAdmin);
   return ready;
 }
