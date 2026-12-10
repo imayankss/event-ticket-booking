@@ -1,7 +1,8 @@
 import express from 'express';
-import { authRouter } from './auth';
+import { authRouter, requireAuth } from './auth';
 import { ensureSchema } from './db';
 import { errorHandler } from './errors';
+import { eventsRouter } from './events';
 
 export const app = express();
 
@@ -16,5 +17,6 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/events', requireAuth, eventsRouter);
 
 app.use(errorHandler);

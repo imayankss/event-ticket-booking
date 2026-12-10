@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { pool } from './db';
@@ -48,3 +48,26 @@ authRouter.post('/login', async (req, res) => {
   }
   res.json({ token: signToken(user), user });
 });
+
+declare global {
+  namespace Express {
+    interface Request { user?: AuthUser }
+  }
+}
+
+/** Rejects requests without a valid `Authorization: Bearer <jwt>` header. */
+export const requireAuth: RequestHandler = (req, _res, next) => {
+  const token = req.headers.authorization?.replace(/^Bearer /, '');
+  try {
+    req.user = jwt.verify(token ?? '', process.env.JWT_SECRET!) as AuthUser;
+  } catch {
+    throw new HttpError(401, 'Please log in to continue');
+  }
+  next();
+};
+
+/** Must run after requireAuth. */
+export const requireAdmin: RequestHandler = (req, _res, next) => {
+  if (req.user?.role !== 'admin') throw new HttpError(403, 'Admins only');
+  next();
+};

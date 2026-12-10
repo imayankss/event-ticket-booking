@@ -4,10 +4,11 @@ beforeEach(resetDb);
 
 describe('POST /api/events', () => {
   it('lets an admin add an event', async () => {
-    const res = await api().post('/api/events').set('Authorization', await adminAuth()).send(eventInput());
+    const input = eventInput();
+    const res = await api().post('/api/events').set('Authorization', await adminAuth()).send(input);
 
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({ id: expect.any(Number), ...eventInput() });
+    expect(res.body).toEqual({ id: expect.any(Number), ...input });
   });
 
   it('requires a valid token', async () => {
