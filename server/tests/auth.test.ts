@@ -40,3 +40,32 @@ describe('POST /api/auth/register', () => {
     expect(res.body.user.role).toBe('user');
   });
 });
+
+describe('POST /api/auth/login', () => {
+  beforeEach(() => api().post('/api/auth/register').send(alice));
+
+  it('returns a token for valid credentials', async () => {
+    const res = await api().post('/api/auth/login').send({ email: 'ALICE@test.com', password: 'secret123' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.token).toEqual(expect.any(String));
+    expect(res.body.user.email).toBe('alice@test.com');
+  });
+
+  it.each([
+    ['wrong password', { email: 'alice@test.com', password: 'nope-nope' }],
+    ['unknown email', { email: 'bob@test.com', password: 'secret123' }],
+  ])('rejects %s', async (_case, body) => {
+    const res = await api().post('/api/auth/login').send(body);
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toMatch(/invalid email or password/i);
+  });
+
+  it('lets the seeded admin log in with the admin role', async () => {
+    const res = await api().post('/api/auth/login').send({ email: 'admin@test.com', password: 'admin-pass' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.role).toBe('admin');
+  });
+});
