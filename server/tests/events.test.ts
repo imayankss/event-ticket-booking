@@ -57,3 +57,50 @@ describe('GET /api/events', () => {
     expect((await api().get('/api/events')).status).toBe(401);
   });
 });
+
+describe('GET /api/events/search', () => {
+  let auth: string;
+
+  beforeEach(async () => {
+    await createEvent({ code: 'ROCK', name: 'Rock Night', venue: 'Arena', category: 'concert', price: 50, startsAt: inDays(5) });
+    await createEvent({ code: 'JS', name: 'JS Conf', venue: 'Expo Hall', category: 'conference', price: 200, startsAt: inDays(15) });
+    await createEvent({ code: 'DERBY', name: 'City Derby', venue: 'Arena', category: 'sports', price: 80, startsAt: inDays(30) });
+    auth = await userAuth();
+  });
+
+  const search = async (query: Record<string, string>) => {
+    const res = await api().get('/api/events/search').query(query).set('Authorization', auth);
+    expect(res.status).toBe(200);
+    return res.body.map((e: { code: string }) => e.code);
+  };
+
+  it('matches part of the name, ignoring case', async () => {
+    expect(await search({ name: 'night' })).toEqual(['ROCK']);
+  });
+
+  it('filters by venue and category', async () => {
+    expect(await search({ venue: 'arena' })).toEqual(['ROCK', 'DERBY']);
+    expect(await search({ category: 'conference' })).toEqual(['JS']);
+  });
+
+  it('filters by date range', async () => {
+    expect(await search({ from: inDays(10), to: inDays(20) })).toEqual(['JS']);
+  });
+
+  it('filters by price range', async () => {
+    expect(await search({ minPrice: '60', maxPrice: '150' })).toEqual(['DERBY']);
+  });
+
+  it('combines filters', async () => {
+    expect(await search({ venue: 'arena', maxPrice: '60' })).toEqual(['ROCK']);
+  });
+
+  it('returns every upcoming event with no filters', async () => {
+    expect(await search({})).toEqual(['ROCK', 'JS', 'DERBY']);
+  });
+
+  it('rejects an invalid price filter', async () => {
+    const res = await api().get('/api/events/search').query({ minPrice: 'cheap' }).set('Authorization', auth);
+    expect(res.status).toBe(400);
+  });
+});
