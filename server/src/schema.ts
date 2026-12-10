@@ -43,6 +43,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS bookings_ticket_code ON bookings (ticket_code)
 -- Set when staff scan the ticket at the door.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
 
+CREATE TABLE IF NOT EXISTS promo_codes (
+  id SERIAL PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL CHECK (kind IN ('percent', 'fixed')),
+  amount NUMERIC(10, 2) NOT NULL CHECK (amount > 0),
+  max_uses INTEGER CHECK (max_uses >= 1),
+  uses INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS promo_code TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS discount NUMERIC(10, 2) NOT NULL DEFAULT 0;
+
 -- Retried or double-clicked bookings carry the same key and resolve to one booking.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS bookings_user_idempotency_key ON bookings (user_id, idempotency_key);

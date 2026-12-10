@@ -4,13 +4,19 @@ import { z } from 'zod';
 import { pool, withTransaction } from './db';
 import { HttpError } from './errors';
 import { invalidateEvents } from './events';
+import { redeemPromo } from './promos';
 import { parseId, positiveInt } from './validation';
 
-const bookSchema = z.object({ tickets: positiveInt('Tickets') });
+const bookSchema = z.object({
+  tickets: positiveInt('Tickets'),
+  promoCode: z.string().trim().optional(),
+});
 
 /** A booking in the API's shape, with a summary of its event. */
 const BOOKING_SELECT = `
-  SELECT b.id, b.ticket_code AS "ticketCode", b.tickets, b.total_price::float8 AS "totalPrice", b.status, b.booked_at AS "bookedAt", b.checked_in_at AS "checkedInAt",
+  SELECT b.id, b.ticket_code AS "ticketCode", b.tickets, b.total_price::float8 AS "totalPrice",
+    b.discount::float8 AS discount, b.promo_code AS "promoCode", b.status,
+    b.booked_at AS "bookedAt", b.checked_in_at AS "checkedInAt",
     json_build_object('id', e.id, 'name', e.name, 'venue', e.venue,
       'category', e.category, 'startsAt', e.starts_at) AS event
   FROM bookings b JOIN events e ON e.id = b.event_id`;
@@ -38,7 +44,7 @@ async function rejectBooking(db: PoolClient, eventId: number, tickets: number): 
 }
 
 bookingsRouter.post('/events/:id/book', async (req, res) => {
-  const { tickets } = bookSchema.parse(req.body);
+  const { tickets, promoCode } = bookSchema.parse(req.body);
   const eventId = parseId(req.params.id, 'Event');
   const userId = req.user!.id;
   const key = req.get('Idempotency-Key') ?? null;
@@ -60,10 +66,13 @@ bookingsRouter.post('/events/:id/book', async (req, res) => {
       );
       if (!rows[0]) return rejectBooking(db, eventId, tickets);
 
+      // Price is snapshotted now; a failed promo throws and rolls the seats back too.
+      const subtotal = Number(rows[0].price) * tickets;
+      const promo = promoCode ? await redeemPromo(db, promoCode, subtotal) : { code: null, discount: 0 };
       const inserted = await db.query(
-        `INSERT INTO bookings (user_id, event_id, tickets, total_price, idempotency_key)
-         VALUES ($1, $2, $3::int, $4::numeric * $3::int, $5) RETURNING id`,
-        [userId, eventId, tickets, rows[0].price, key],
+        `INSERT INTO bookings (user_id, event_id, tickets, total_price, discount, promo_code, idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [userId, eventId, tickets, subtotal - promo.discount, promo.discount, promo.code, key],
       );
       return inserted.rows[0].id;
     }).catch((err) => {

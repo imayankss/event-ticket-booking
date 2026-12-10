@@ -5,6 +5,7 @@ import { bookingsRouter } from './bookings';
 import { ensureSchema } from './db';
 import { errorHandler } from './errors';
 import { eventsRouter } from './events';
+import { promosRouter } from './promos';
 
 export const app = express();
 
@@ -21,6 +22,6 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRouter);
 app.use('/api/events', requireAuth, eventsRouter);
 app.use('/api/admin', requireAuth, requireAdmin, adminRouter);
-app.use('/api', requireAuth, bookingsRouter);
+app.use('/api', requireAuth, bookingsRouter, promosRouter);
 
 app.use(errorHandler);
