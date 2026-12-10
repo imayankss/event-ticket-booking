@@ -8,7 +8,7 @@ export const api = () => request(app);
 /** Empties every table (keeping the admin) so each test starts from a clean database. */
 export async function resetDb() {
   await ensureSchema();
-  await pool.query('TRUNCATE bookings, events, users RESTART IDENTITY CASCADE');
+  await pool.query('TRUNCATE bookings, events, users, promo_codes RESTART IDENTITY CASCADE');
   await seedAdmin();
   (store as MemoryStore).clear();
 }
