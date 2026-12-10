@@ -12,10 +12,14 @@ export interface Event {
   startsAt: string;
   price: number;
   seatsAvailable: number;
+  description: string;
+  imageUrl: string | null;
+  maxPerOrder: number;
 }
 
 export interface Booking {
   id: number;
+  ticketCode: string;
   tickets: number;
   totalPrice: number;
   status: 'confirmed' | 'cancelled';
@@ -48,3 +52,11 @@ export const formatDate = (iso: string) =>
 
 export const formatPrice = (amount: number) =>
   amount.toLocaleString(undefined, { style: 'currency', currency: 'INR' });
+
+/** A colourful fallback cover per category when an event has no image. */
+export const CATEGORY_STYLE: Record<Category, { emoji: string; gradient: string }> = {
+  concert: { emoji: '🎸', gradient: 'from-fuchsia-500 to-indigo-600' },
+  conference: { emoji: '🎤', gradient: 'from-sky-500 to-indigo-600' },
+  sports: { emoji: '🏟️', gradient: 'from-emerald-500 to-teal-600' },
+  theatre: { emoji: '🎭', gradient: 'from-amber-500 to-rose-600' },
+};

@@ -13,6 +13,20 @@
   --color-ok: #16a34a;
 }
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Dark mode only swaps the tokens. */
+.dark {
+  --color-bg: #0b1020;
+  --color-surface: #131a2e;
+  --color-line: #243049;
+  --color-ink: #e6e9f2;
+  --color-muted: #8b95ad;
+  --color-accent: #818cf8;
+  --color-accent-ink: #0b1020;
+  color-scheme: dark;
+}
+
 @layer base {
   body {
     @apply bg-bg text-ink antialiased;
@@ -52,4 +66,25 @@
 
 @utility badge {
   @apply rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent capitalize;
+}
+
+@utility toast {
+  @apply flex items-center gap-2 rounded-xl border bg-surface px-4 py-3 text-sm shadow-lg;
+  animation: toast-in 0.2s ease-out;
+}
+
+@utility skeleton {
+  @apply animate-pulse rounded-2xl bg-line/60;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/* Printing a ticket prints only the open dialog. */
+@media print {
+  body * { visibility: hidden; }
+  [role='dialog'], [role='dialog'] * { visibility: visible; }
+  [role='dialog'] { position: absolute; top: 0; left: 0; border: 0; box-shadow: none; }
+  .no-print { display: none !important; }
 }

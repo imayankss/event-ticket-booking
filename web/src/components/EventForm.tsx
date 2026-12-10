@@ -3,7 +3,10 @@ import { api, CATEGORIES, Event } from '../api';
 
 type Draft = Omit<Event, 'id'>;
 
-const empty: Draft = { code: '', name: '', venue: '', category: 'concert', startsAt: '', price: 0, seatsAvailable: 0 };
+const empty: Draft = {
+  code: '', name: '', venue: '', category: 'concert', startsAt: '', price: 0, seatsAvailable: 0,
+  description: '', imageUrl: null, maxPerOrder: 10,
+};
 
 /** `datetime-local` inputs want local "YYYY-MM-DDTHH:mm" rather than UTC ISO strings. */
 const toLocalInput = (iso: string) => {
@@ -17,7 +20,7 @@ export function EventForm({ event, onSaved }: { event?: Event; onSaved: () => vo
   const [draft, setDraft] = useState<Draft>(event ? { ...event, startsAt: toLocalInput(event.startsAt) } : empty);
   const [error, setError] = useState('');
 
-  const set = (key: keyof Draft, value: string | number) => setDraft({ ...draft, [key]: value });
+  const set = (key: keyof Draft, value: string | number | null) => setDraft({ ...draft, [key]: value });
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -70,6 +73,20 @@ export function EventForm({ event, onSaved }: { event?: Event; onSaved: () => vo
           </label>
         )}
       </div>
+      <label className="block">
+        <span className="label">Max tickets per order</span>
+        <input className="input" type="number" min={1} step={1} required value={draft.maxPerOrder}
+          onChange={(e) => set('maxPerOrder', Number(e.target.value))} />
+      </label>
+      <label className="block">
+        <span className="label">Cover image URL (optional)</span>
+        <input className="input" type="url" placeholder="https://…" value={draft.imageUrl ?? ''}
+          onChange={(e) => set('imageUrl', e.target.value || null)} />
+      </label>
+      <label className="block">
+        <span className="label">Description</span>
+        <textarea className="input min-h-20" value={draft.description} onChange={(e) => set('description', e.target.value)} />
+      </label>
       {error && <p className="text-sm text-danger">{error}</p>}
       <button className="btn-primary w-full">{event ? 'Save changes' : 'Add event'}</button>
     </form>
