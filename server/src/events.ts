@@ -111,6 +111,19 @@ eventsRouter.put('/:id', requireAdmin, async (req, res) => {
   res.json(rows[0]);
 });
 
+const SEATS_ERROR = 'Seats must be a whole number of at least 1';
+const addSeatsSchema = z.object({ seats: z.number(SEATS_ERROR).int(SEATS_ERROR).min(1, SEATS_ERROR) });
+
+eventsRouter.post('/:id/add-seats', requireAdmin, async (req, res) => {
+  const { seats } = addSeatsSchema.parse(req.body);
+  const { rows } = await pool.query(
+    `UPDATE events SET seats_available = seats_available + $2 WHERE id = $1 RETURNING ${EVENT_COLUMNS}`,
+    [parseId(req.params.id), seats],
+  );
+  if (!rows[0]) throw new HttpError(404, 'Event not found');
+  res.json(rows[0]);
+});
+
 eventsRouter.delete('/:id', requireAdmin, async (req, res) => {
   const { rowCount } = await pool.query('DELETE FROM events WHERE id = $1', [parseId(req.params.id)]);
   if (!rowCount) throw new HttpError(404, 'Event not found');
