@@ -16,6 +16,16 @@ const eventSchema = z.object({
   seatsAvailable: z.number().int('Seats must be a whole number').min(0, 'Seats cannot be negative'),
 });
 
+const searchSchema = z.object({
+  name: z.string().optional(),
+  venue: z.string().optional(),
+  category: z.string().optional(),
+  from: z.iso.datetime({ offset: true, error: '"from" must be an ISO date' }).optional(),
+  to: z.iso.datetime({ offset: true, error: '"to" must be an ISO date' }).optional(),
+  minPrice: z.coerce.number('minPrice must be a number').optional(),
+  maxPrice: z.coerce.number('maxPrice must be a number').optional(),
+});
+
 /** Selects an event row in the API's camelCase shape. */
 export const EVENT_COLUMNS = `id, code, name, venue, category, starts_at AS "startsAt",
   price::float8 AS price, seats_available AS "seatsAvailable"`;
@@ -31,6 +41,32 @@ export const eventsRouter = Router();
 eventsRouter.get('/', async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT ${EVENT_COLUMNS} FROM events WHERE starts_at > now() ORDER BY starts_at`,
+  );
+  res.json(rows);
+});
+
+eventsRouter.get('/search', async (req, res) => {
+  const nonEmpty = Object.entries(req.query).filter(([, v]) => v !== '');
+  const f = searchSchema.parse(Object.fromEntries(nonEmpty));
+  const where = ['starts_at > now()'];
+  const params: unknown[] = [];
+  const filter = (value: unknown, sql: string) => {
+    if (value === undefined) return;
+    params.push(value);
+    where.push(sql.replace('?', `$${params.length}`));
+  };
+
+  filter(f.name && `%${f.name}%`, 'name ILIKE ?');
+  filter(f.venue && `%${f.venue}%`, 'venue ILIKE ?');
+  filter(f.category, 'category = ?');
+  filter(f.from, 'starts_at >= ?');
+  filter(f.to, 'starts_at <= ?');
+  filter(f.minPrice, 'price >= ?');
+  filter(f.maxPrice, 'price <= ?');
+
+  const { rows } = await pool.query(
+    `SELECT ${EVENT_COLUMNS} FROM events WHERE ${where.join(' AND ')} ORDER BY starts_at`,
+    params,
   );
   res.json(rows);
 });
