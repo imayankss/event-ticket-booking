@@ -104,3 +104,58 @@ describe('GET /api/events/search', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('PUT /api/events/:id', () => {
+  it('lets an admin update event details', async () => {
+    const event = await createEvent();
+    const res = await api().put(`/api/events/${event.id}`).set('Authorization', await adminAuth()).send({ name: 'Jazz Night', price: 75 });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ...event, name: 'Jazz Night', price: 75 });
+  });
+
+  it('rejects changing to an event code that already exists', async () => {
+    await createEvent({ code: 'TAKEN' });
+    const event = await createEvent({ code: 'MINE' });
+    const res = await api().put(`/api/events/${event.id}`).set('Authorization', await adminAuth()).send({ code: 'TAKEN' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/event code .* already exists/i);
+  });
+
+  it('returns 404 for an unknown event', async () => {
+    const res = await api().put('/api/events/999').set('Authorization', await adminAuth()).send({ name: 'X' });
+    expect(res.status).toBe(404);
+  });
+
+  it('rejects invalid input', async () => {
+    const event = await createEvent();
+    const res = await api().put(`/api/events/${event.id}`).set('Authorization', await adminAuth()).send({ price: -5 });
+    expect(res.status).toBe(400);
+  });
+
+  it('forbids normal users', async () => {
+    const event = await createEvent();
+    const res = await api().put(`/api/events/${event.id}`).set('Authorization', await userAuth()).send({ name: 'X' });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe('DELETE /api/events/:id', () => {
+  it('lets an admin delete an event', async () => {
+    const event = await createEvent();
+    const auth = await adminAuth();
+
+    expect((await api().delete(`/api/events/${event.id}`).set('Authorization', auth)).status).toBe(204);
+    expect((await api().get('/api/events').set('Authorization', auth)).body).toEqual([]);
+  });
+
+  it('returns 404 for an unknown event', async () => {
+    expect((await api().delete('/api/events/999').set('Authorization', await adminAuth())).status).toBe(404);
+  });
+
+  it('forbids normal users', async () => {
+    const event = await createEvent();
+    expect((await api().delete(`/api/events/${event.id}`).set('Authorization', await userAuth())).status).toBe(403);
+  });
+});
