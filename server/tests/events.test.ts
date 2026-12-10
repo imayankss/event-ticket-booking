@@ -159,3 +159,30 @@ describe('DELETE /api/events/:id', () => {
     expect((await api().delete(`/api/events/${event.id}`).set('Authorization', await userAuth())).status).toBe(403);
   });
 });
+
+describe('event details', () => {
+  it('defaults description, image and per-order limit when omitted', async () => {
+    const { description, imageUrl, maxPerOrder, ...minimal } = eventInput();
+    const res = await api().post('/api/events').set('Authorization', await adminAuth()).send(minimal);
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ description: '', imageUrl: null, maxPerOrder: 10 });
+  });
+
+  it.each([[{ imageUrl: 'not a url' }], [{ maxPerOrder: 0 }]])('rejects invalid details %o', async (override) => {
+    const res = await api().post('/api/events').set('Authorization', await adminAuth()).send(eventInput(override));
+    expect(res.status).toBe(400);
+  });
+
+  it('GET /api/events/:id returns one event', async () => {
+    const event = await createEvent();
+    const res = await api().get(`/api/events/${event.id}`).set('Authorization', await userAuth());
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(event);
+  });
+
+  it('GET /api/events/:id returns 404 for an unknown event', async () => {
+    expect((await api().get('/api/events/999').set('Authorization', await userAuth())).status).toBe(404);
+  });
+});

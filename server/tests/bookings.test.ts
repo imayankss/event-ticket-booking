@@ -173,3 +173,14 @@ describe('POST /api/bookings/:id/cancel', () => {
     expect((await cancel(999, await userAuth())).status).toBe(404);
   });
 });
+
+describe('per-order limit', () => {
+  it('rejects booking more tickets than the event allows per order', async () => {
+    const event = await createEvent({ seatsAvailable: 100, maxPerOrder: 4 });
+    const res = await book(event.id, await userAuth(), 5);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/at most 4 tickets/i);
+    expect(await seatsOf(event.id)).toBe(100);
+  });
+});

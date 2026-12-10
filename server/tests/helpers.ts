@@ -38,6 +38,9 @@ export const eventInput = (overrides: Record<string, unknown> = {}) => ({
   startsAt: inDays(10),
   price: 50,
   seatsAvailable: 100,
+  description: 'An evening of live rock.',
+  imageUrl: 'https://images.example.com/rock.jpg',
+  maxPerOrder: 10,
   ...overrides,
 });
 
