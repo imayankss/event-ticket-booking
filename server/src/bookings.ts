@@ -23,12 +23,16 @@ export const bookingsRouter = Router();
 /** Explains why the conditional seat update matched no row. Always throws. */
 async function rejectBooking(db: PoolClient, eventId: number, tickets: number): Promise<never> {
   const { rows } = await db.query(
-    'SELECT seats_available AS seats, starts_at <= now() AS started FROM events WHERE id = $1',
+    `SELECT seats_available AS seats, max_per_order AS "maxPerOrder", starts_at <= now() AS started
+     FROM events WHERE id = $1`,
     [eventId],
   );
   const event = rows[0];
   if (!event) throw new HttpError(404, 'Event not found');
   if (event.started) throw new HttpError(400, 'This event has already started');
+  if (tickets > event.maxPerOrder) {
+    throw new HttpError(400, `You can book at most ${event.maxPerOrder} tickets for this event`);
+  }
   if (event.seats === 0) throw new HttpError(400, 'This event is sold out');
   throw new HttpError(400, `Only ${event.seats} seats are available, you asked for ${tickets}`);
 }
@@ -50,7 +54,8 @@ bookingsRouter.post('/events/:id/book', async (req, res) => {
       // queue here and each re-checks the seat count only after the previous one commits.
       const { rows } = await db.query(
         `UPDATE events SET seats_available = seats_available - $2
-         WHERE id = $1 AND seats_available >= $2 AND starts_at > now() RETURNING price`,
+         WHERE id = $1 AND seats_available >= $2 AND max_per_order >= $2 AND starts_at > now()
+         RETURNING price`,
         [eventId, tickets],
       );
       if (!rows[0]) return rejectBooking(db, eventId, tickets);
