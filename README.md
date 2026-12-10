@@ -143,8 +143,6 @@ npm run typecheck         # TypeScript across API and SPA
 
 Commits where AI did this work carry a `Co-authored-by` trailer.
 
-**Reflection:** _to be written by me._
-
 ## Notes
 
 - Prices are shown in INR.
