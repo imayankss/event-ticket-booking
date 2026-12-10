@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { app } from '../src/app';
+import { MemoryStore, store } from '../src/cache';
 import { ensureSchema, pool, seedAdmin } from '../src/db';
 
 export const api = () => request(app);
@@ -9,6 +10,7 @@ export async function resetDb() {
   await ensureSchema();
   await pool.query('TRUNCATE bookings, events, users RESTART IDENTITY CASCADE');
   await seedAdmin();
+  (store as MemoryStore).clear();
 }
 
 afterAll(() => pool.end());

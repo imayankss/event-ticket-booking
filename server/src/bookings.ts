@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool, withTransaction } from './db';
 import { HttpError } from './errors';
+import { invalidateEvents } from './events';
 import { parseId, positiveInt } from './validation';
 
 const bookSchema = z.object({ tickets: positiveInt('Tickets') });
@@ -44,6 +45,7 @@ bookingsRouter.post('/events/:id/book', async (req, res) => {
     return inserted.rows[0].id;
   });
 
+  await invalidateEvents();
   res.status(201).json(await findBooking(bookingId));
 });
 
@@ -78,5 +80,6 @@ bookingsRouter.post('/bookings/:id/cancel', async (req, res) => {
     ]);
   });
 
+  await invalidateEvents();
   res.json(await findBooking(bookingId));
 });

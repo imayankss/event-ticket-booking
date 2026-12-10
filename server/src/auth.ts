@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { RequestHandler, Router } from 'express';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
+import { store } from './cache';
 import { pool } from './db';
 import { HttpError } from './errors';
 
@@ -36,14 +37,23 @@ authRouter.post('/register', async (req, res) => {
   res.status(201).json({ token: signToken(rows[0]), user: rows[0] });
 });
 
+const MAX_FAILED_LOGINS = 5;
+const LOCKOUT_SECONDS = 15 * 60;
+
 authRouter.post('/login', async (req, res) => {
   const { email, password } = loginSchema.parse(req.body);
+  const failsKey = `login-fails:${email}`;
+  if (((await store.get<number>(failsKey)) ?? 0) >= MAX_FAILED_LOGINS) {
+    throw new HttpError(429, 'Too many failed login attempts. Try again in 15 minutes.');
+  }
+
   const { rows } = await pool.query(
     'SELECT id, name, email, role, password_hash FROM users WHERE email = $1',
     [email],
   );
   const { password_hash, ...user } = rows[0] ?? {};
   if (!rows[0] || !(await bcrypt.compare(password, password_hash))) {
+    await store.incr(failsKey, LOCKOUT_SECONDS);
     throw new HttpError(401, 'Invalid email or password');
   }
   res.json({ token: signToken(user), user });

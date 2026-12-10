@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAdmin } from './auth';
+import { store } from './cache';
 import { pool } from './db';
 import { HttpError } from './errors';
 import { parseId, positiveInt } from './validation';
@@ -39,10 +40,20 @@ const rejectDuplicateCode = (code: string) => (err: { code?: string }) => {
 
 export const eventsRouter = Router();
 
+const UPCOMING_KEY = 'events:upcoming';
+const UPCOMING_TTL_SECONDS = 60;
+
+/** Drops the cached event list; call after anything that changes events or seats. */
+export const invalidateEvents = () => store.del(UPCOMING_KEY);
+
 eventsRouter.get('/', async (_req, res) => {
+  const cached = await store.get(UPCOMING_KEY);
+  if (cached) return res.json(cached);
+
   const { rows } = await pool.query(
     `SELECT ${EVENT_COLUMNS} FROM events WHERE starts_at > now() ORDER BY starts_at`,
   );
+  await store.set(UPCOMING_KEY, rows, UPCOMING_TTL_SECONDS);
   res.json(rows);
 });
 
@@ -81,6 +92,7 @@ eventsRouter.post('/', requireAdmin, async (req, res) => {
       [e.code, e.name, e.venue, e.category, e.startsAt, e.price, e.seatsAvailable],
     )
     .catch(rejectDuplicateCode(e.code));
+  await invalidateEvents();
   res.status(201).json(rows[0]);
 });
 
@@ -103,6 +115,7 @@ eventsRouter.put('/:id', requireAdmin, async (req, res) => {
     ])
     .catch(rejectDuplicateCode(req.body.code));
   if (!rows[0]) throw new HttpError(404, 'Event not found');
+  await invalidateEvents();
   res.json(rows[0]);
 });
 
@@ -115,11 +128,13 @@ eventsRouter.post('/:id/add-seats', requireAdmin, async (req, res) => {
     [parseId(req.params.id, 'Event'), seats],
   );
   if (!rows[0]) throw new HttpError(404, 'Event not found');
+  await invalidateEvents();
   res.json(rows[0]);
 });
 
 eventsRouter.delete('/:id', requireAdmin, async (req, res) => {
   const { rowCount } = await pool.query('DELETE FROM events WHERE id = $1', [parseId(req.params.id, 'Event')]);
   if (!rowCount) throw new HttpError(404, 'Event not found');
+  await invalidateEvents();
   res.status(204).end();
 });
