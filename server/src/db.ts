@@ -1,7 +1,6 @@
 import bcrypt from 'bcryptjs';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { Pool, PoolClient } from 'pg';
+import { SCHEMA } from './schema';
 
 /** Shared connection pool. Neon connection strings carry `sslmode=require`. */
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
@@ -37,6 +36,6 @@ let ready: Promise<void> | undefined;
 
 /** Creates tables and the admin once per process (cold start). Safe to call repeatedly. */
 export function ensureSchema() {
-  ready ??= pool.query(readFileSync(join(__dirname, 'schema.sql'), 'utf8')).then(seedAdmin);
+  ready ??= pool.query(SCHEMA).then(seedAdmin);
   return ready;
 }

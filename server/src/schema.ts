@@ -1,3 +1,5 @@
+/** Idempotent schema, applied on cold start. Inlined so serverless bundles need no extra files. */
+export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   name TEXT NOT NULL,
@@ -27,3 +29,4 @@ CREATE TABLE IF NOT EXISTS bookings (
   status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
   booked_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+`;
