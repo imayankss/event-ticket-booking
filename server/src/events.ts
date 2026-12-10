@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAdmin } from './auth';
 import { pool } from './db';
 import { HttpError } from './errors';
+import { parseId, positiveInt } from './validation';
 
 export const CATEGORIES = ['concert', 'conference', 'sports', 'theatre'] as const;
 
@@ -89,12 +90,6 @@ const COLUMNS: Record<string, string> = {
   startsAt: 'starts_at', price: 'price', seatsAvailable: 'seats_available',
 };
 
-/** Parses an `:id` route param; anything that isn't an integer can't match a row. */
-export const parseId = (raw: string, what = 'Event') => {
-  const id = Number(raw);
-  if (!Number.isInteger(id)) throw new HttpError(404, `${what} not found`);
-  return id;
-};
 
 eventsRouter.put('/:id', requireAdmin, async (req, res) => {
   const changes = Object.entries(eventSchema.partial().parse(req.body));
@@ -103,7 +98,7 @@ eventsRouter.put('/:id', requireAdmin, async (req, res) => {
   const set = changes.map(([field], i) => `${COLUMNS[field]} = $${i + 2}`).join(', ');
   const { rows } = await pool
     .query(`UPDATE events SET ${set} WHERE id = $1 RETURNING ${EVENT_COLUMNS}`, [
-      parseId(req.params.id),
+      parseId(req.params.id, 'Event'),
       ...changes.map(([, value]) => value),
     ])
     .catch(rejectDuplicateCode(req.body.code));
@@ -111,21 +106,20 @@ eventsRouter.put('/:id', requireAdmin, async (req, res) => {
   res.json(rows[0]);
 });
 
-const SEATS_ERROR = 'Seats must be a whole number of at least 1';
-const addSeatsSchema = z.object({ seats: z.number(SEATS_ERROR).int(SEATS_ERROR).min(1, SEATS_ERROR) });
+const addSeatsSchema = z.object({ seats: positiveInt('Seats') });
 
 eventsRouter.post('/:id/add-seats', requireAdmin, async (req, res) => {
   const { seats } = addSeatsSchema.parse(req.body);
   const { rows } = await pool.query(
     `UPDATE events SET seats_available = seats_available + $2 WHERE id = $1 RETURNING ${EVENT_COLUMNS}`,
-    [parseId(req.params.id), seats],
+    [parseId(req.params.id, 'Event'), seats],
   );
   if (!rows[0]) throw new HttpError(404, 'Event not found');
   res.json(rows[0]);
 });
 
 eventsRouter.delete('/:id', requireAdmin, async (req, res) => {
-  const { rowCount } = await pool.query('DELETE FROM events WHERE id = $1', [parseId(req.params.id)]);
+  const { rowCount } = await pool.query('DELETE FROM events WHERE id = $1', [parseId(req.params.id, 'Event')]);
   if (!rowCount) throw new HttpError(404, 'Event not found');
   res.status(204).end();
 });

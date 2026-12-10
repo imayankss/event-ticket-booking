@@ -2,12 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool, withTransaction } from './db';
 import { HttpError } from './errors';
-import { parseId } from './events';
+import { parseId, positiveInt } from './validation';
 
-const TICKETS_ERROR = 'Tickets must be a whole number of at least 1';
-const bookSchema = z.object({
-  tickets: z.number(TICKETS_ERROR).int(TICKETS_ERROR).min(1, TICKETS_ERROR),
-});
+const bookSchema = z.object({ tickets: positiveInt('Tickets') });
 
 /** A booking in the API's shape, with a summary of its event. */
 const BOOKING_SELECT = `
@@ -23,7 +20,7 @@ export const bookingsRouter = Router();
 
 bookingsRouter.post('/events/:id/book', async (req, res) => {
   const { tickets } = bookSchema.parse(req.body);
-  const eventId = parseId(req.params.id);
+  const eventId = parseId(req.params.id, 'Event');
 
   // Lock the event row so concurrent bookings can't both take the last seats.
   const bookingId = await withTransaction(async (db) => {
