@@ -12,14 +12,21 @@ A full-stack event ticket booking app built test-first for the Incubyte TDD kata
 - Register and log in with JWT. Passwords are hashed with bcrypt, and five failed logins lock an email for 15 minutes.
 - Browse upcoming events with category chips, a hero search, and filters for venue, date range and price range.
 - Event pages with a cover image, description, live countdown, "selling fast" alerts, a map link and sharing.
-- Book with a live price breakdown and optional promo code, up to the event's per-order limit.
-- My Bookings with upcoming and past tabs, cancellation before the event, and printable **QR e-tickets**.
+- Event pages also show the **lineup & schedule** as a timeline and announcements from the organizer.
+- Book with a **ticket tier** (e.g. VIP or General), answers to the organizer's **registration questions**, a live price breakdown and an optional promo code, up to the event's per-order limit.
+- **Waitlist** for sold-out events: when seats free up, waiting guests are booked automatically, first come first served.
+- My Bookings with upcoming and past tabs, your place on any waitlist, cancellation before the event, and printable **QR e-tickets**.
 
 **For organizers (admin)**
 - Add, edit, duplicate and delete events, and add seats. The admin account comes from env vars, so nobody can register as admin.
 - **Dashboard:** revenue, tickets sold, bookings, and occupancy per event, plus an attendee **CSV export**.
 - **Door check-in:** scan the ticket QR with a phone camera (or type the code). A ticket can only be admitted once.
 - **Promo codes:** percent or fixed discounts with usage limits and expiry.
+- **Per-event organizer area** with a sidebar, modelled on dedicated event platforms:
+  - Overview: dashboard (revenue, sales, check-in progress, revenue per day) and reports.
+  - Setup & design: event settings, homepage and ticket designers with live preview, lineup & schedule.
+  - Ticketing & sales: ticket tiers, orders (search, filter, cancel, see answers), promo codes, registration questions, and **affiliates** with tracked `?ref=` links and sales per partner.
+  - Guest management: attendees with CSV export, check-in list, waitlist, announcements and capacity.
 
 **Under the hood**
 - Simultaneous buyers can never oversell, double clicks never double book, and promo limits hold under load (see [Concurrency design](#concurrency-design)).
@@ -45,8 +52,14 @@ server/src/
   auth.ts         register, login, JWT middleware, login rate limiting
   events.ts       event CRUD, search, add-seats, cached upcoming list
   bookings.ts     book, my bookings, cancel
+  seats.ts        atomic seat reserve/release (event and tier)
+  tiers.ts        ticket tiers (VIP, General...)
+  waitlist.ts     waitlist and automatic FIFO promotion
+  questions.ts    registration questions and answers
+  affiliates.ts   affiliate codes and per-partner sales
+  schedule.ts     lineup & schedule
   promos.ts       promo codes and atomic redemption
-  admin.ts        dashboard stats, check-in, CSV export
+  admin.ts        dashboard, event summary, orders, check-in, CSV export, messages
   cache.ts        KeyValueStore interface: Upstash Redis or in-memory
   db.ts           pool, transactions, schema + admin bootstrap
   schema.ts       SQL schema (idempotent)
@@ -71,7 +84,7 @@ All endpoints except auth need `Authorization: Bearer <token>`. Errors are `{ "e
 | POST | `/api/events` | admin | `{ code, name, venue, category, startsAt, price, seatsAvailable, description?, imageUrl?, maxPerOrder? }` |
 | PUT | `/api/events/:id` | admin | any subset of the fields above |
 | DELETE | `/api/events/:id` | admin | |
-| POST | `/api/events/:id/book` | user | `{ tickets, promoCode? }`, optional `Idempotency-Key` header |
+| POST | `/api/events/:id/book` | user | `{ tickets, ticketTypeId?, promoCode?, answers?, ref? }`, optional `Idempotency-Key` header |
 | POST | `/api/events/:id/add-seats` | admin | `{ seats }` |
 | GET | `/api/bookings/me` | user | your bookings, newest first |
 | POST | `/api/bookings/:id/cancel` | owner | only before the event starts |
@@ -80,6 +93,20 @@ All endpoints except auth need `Authorization: Bearer <token>`. Errors are `{ "e
 | POST | `/api/admin/check-in` | admin | `{ ticketCode }`, rejects repeats and cancelled tickets |
 | GET | `/api/admin/events/:id/attendees.csv` | admin | attendee export |
 | GET, POST | `/api/admin/promo-codes` | admin | list or create `{ code, kind, amount, maxUses?, expiresAt? }` |
+| GET | `/api/admin/events/:id/summary` | admin | revenue, sales, check-ins, daily sales, promo usage |
+| GET | `/api/admin/events/:id/orders` | admin | `?status=&q=`, with question answers |
+| POST | `/api/admin/bookings/:id/cancel` | admin | cancel any order; seats go to the waitlist first |
+| GET, POST | `/api/events/:id/messages`, `/api/admin/events/:id/messages` | user, admin | announcements |
+| GET | `/api/events/:id/ticket-types` | user | tiers with price and seats left |
+| POST, PUT | `/api/admin/events/:id/ticket-types`, `/api/admin/ticket-types/:id` | admin | `{ name, price, seats }` |
+| POST | `/api/events/:id/waitlist` | user | `{ tickets, ticketTypeId? }`, only when sold out |
+| GET, DELETE | `/api/waitlist/me`, `/api/waitlist/:id` | user | your entries with position, or leave |
+| GET | `/api/admin/events/:id/waitlist` | admin | everyone waiting, in order |
+| GET | `/api/events/:id/questions` | user | registration questions |
+| POST, DELETE | `/api/admin/events/:id/questions`, `/api/admin/questions/:id` | admin | `{ label, required }` |
+| GET, POST | `/api/admin/events/:id/affiliates` | admin | create `{ code, name }`, or list with orders, tickets and revenue |
+| GET | `/api/events/:id/schedule` | user | lineup in time order |
+| POST, DELETE | `/api/admin/events/:id/schedule`, `/api/admin/schedule/:id` | admin | `{ title, speaker?, startsAt }` |
 
 ## Concurrency design
 
@@ -89,10 +116,11 @@ Seats are a count per event, so the booking path only needs to guarantee two thi
    `UPDATE events SET seats_available = seats_available - $n WHERE id = $id AND seats_available >= $n AND starts_at > now()`
    inside a transaction with the booking insert. Postgres row-locks the event, so simultaneous buyers queue on that row, and each re-checks the seat count after the previous one commits. A `CHECK (seats_available >= 0)` constraint is the last line of defence.
 2. **Idempotency keys.** The UI sends a random `Idempotency-Key` per booking attempt. A unique index on `(user_id, idempotency_key)` means a retry or a double click returns the original booking instead of creating a new one, even when both requests arrive at the same instant.
-3. **The same pattern everywhere it matters.** Promo redemption (`uses < max_uses`) and door check-in (`checked_in_at IS NULL`) are also single conditional UPDATEs, so usage limits and "admit once" hold under contention.
-4. **Proven by tests.** `server/tests/concurrency.test.ts` fires 50 buyers at 20 seats at once and asserts exactly 20 bookings and 0 seats left. It also sends 5 identical keyed requests at once and asserts a single booking, and `promo.test.ts` has 5 buyers race for a 2-use promo code.
+3. **The same pattern everywhere it matters.** Tier seats, promo redemption (`uses < max_uses`) and door check-in (`checked_in_at IS NULL`) are also single conditional UPDATEs, so tier caps, usage limits and "admit once" hold under contention.
+4. **An IRCTC-style waitlist.** When a booking is cancelled or seats are added, the same transaction promotes the oldest waiting entries that now fit, each inside a savepoint, so a guest who can no longer be booked is skipped without undoing the others.
+5. **Proven by tests.** `server/tests/concurrency.test.ts` fires 50 buyers at 20 seats at once and asserts exactly 20 bookings and 0 seats left. It also sends 5 identical keyed requests at once and asserts a single booking, and `promo.test.ts` has 5 buyers race for a 2-use promo code.
 
-**How this would grow (not built, by design).** With a payment step, a BookMyShow-style hold would fit in front of step 1: decrement seats into a `holds` row with an `expires_at`, keep a Redis key with the same TTL for fast lookups, and have a sweeper (or the next booking) return expired holds to the pool. An IRCTC-style waitlist would add a `waitlisted` status and, inside the cancel transaction, confirm the oldest waitlisted bookings that now fit. Both reuse the same atomic update and idempotency key.
+**How this would grow (not built, by design).** With a payment step, a BookMyShow-style hold would fit in front of step 1: decrement seats into a `holds` row with an `expires_at`, keep a Redis key with the same TTL for fast lookups, and have a sweeper (or the next booking) return expired holds to the pool. It reuses the same atomic update and idempotency key.
 
 ## Run it locally
 
@@ -133,7 +161,7 @@ npm run typecheck         # TypeScript across API and SPA
 
 ## Test report
 
-101 / 101 tests pass, with about 96% line coverage. See the full report in [docs/test-report.md](docs/test-report.md).
+141 / 141 tests pass across 14 suites, with about 96% line coverage. See the full report in [docs/test-report.md](docs/test-report.md).
 
 ## Deployment (Vercel)
 
@@ -151,7 +179,19 @@ npm run typecheck         # TypeScript across API and SPA
 | ![Organizer dashboard](docs/screenshots/13-dashboard.png)<br>Organizer dashboard | ![Door check-in](docs/screenshots/14-check-in.png)<br>Door check-in |
 | ![Duplicate check-in blocked](docs/screenshots/15-check-in-duplicate.png)<br>Duplicate check-in blocked | ![Promo codes](docs/screenshots/16-promos.png)<br>Promo codes |
 | ![Admin event controls](docs/screenshots/09-admin.png)<br>Admin event controls | ![Light theme](docs/screenshots/11-light-mode.png)<br>Light theme |
-| ![Mobile](docs/screenshots/12-mobile.png)<br>Mobile | |
+| ![Mobile](docs/screenshots/12-mobile.png)<br>Mobile | ![Event lineup](docs/screenshots/31-event-lineup.png)<br>Event page with lineup |
+| ![Booking with tiers and questions](docs/screenshots/32-book-tier-questions.png)<br>Booking with tiers and questions | ![Waitlist on My bookings](docs/screenshots/33-my-bookings-waitlist.png)<br>Waitlist on My bookings |
+
+**Organizer area**
+
+| | |
+| --- | --- |
+| ![Event dashboard](docs/screenshots/20-org-dashboard.png)<br>Event dashboard | ![Reports](docs/screenshots/21-org-reports.png)<br>Reports |
+| ![Orders with answers](docs/screenshots/39-org-orders-answers.png)<br>Orders with answers | ![Attendees](docs/screenshots/23-org-attendees.png)<br>Attendees |
+| ![Ticket tiers](docs/screenshots/34-org-tickets.png)<br>Ticket tiers | ![Waitlist](docs/screenshots/35-org-waitlist.png)<br>Waitlist |
+| ![Registration questions](docs/screenshots/36-org-questions.png)<br>Registration questions | ![Affiliates](docs/screenshots/37-org-affiliates.png)<br>Affiliates |
+| ![Lineup & schedule](docs/screenshots/38-org-schedule.png)<br>Lineup & schedule | ![Homepage designer](docs/screenshots/28-org-homepage-designer.png)<br>Homepage designer |
+| ![Ticket designer](docs/screenshots/29-org-ticket-designer.png)<br>Ticket designer | ![Messages](docs/screenshots/25-org-messages.png)<br>Messages |
 
 ## My AI Usage
 

@@ -1,8 +1,8 @@
 # Test report
 
-Generated on 2026-12-10 18:37 UTC by running `npm run test:coverage` against a real PostgreSQL 16 database.
+Generated on 2026-12-12 11:32 UTC by running `npm run test:coverage` against a real PostgreSQL 16 database.
 
-**101 / 101 tests passing across 8 suites.**
+**141 / 141 tests passing across 14 suites.**
 
 ## Coverage
 
@@ -10,18 +10,24 @@ Generated on 2026-12-10 18:37 UTC by running `npm run test:coverage` against a r
 ---------------|---------|----------|---------|---------|-------------------
 File           | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 ---------------|---------|----------|---------|---------|-------------------
-All files      |   95.81 |    90.59 |   92.06 |   96.48 |                   
- admin.ts      |     100 |    92.85 |     100 |     100 | 21                
+All files      |   93.94 |    83.83 |   91.75 |   96.21 |                   
+ admin.ts      |     100 |       96 |     100 |     100 | 23                
+ affiliates.ts |      88 |     62.5 |     100 |    90.9 | 33-34             
  app.ts        |     100 |      100 |     100 |     100 |                   
  auth.ts       |     100 |      100 |     100 |     100 |                   
  bookings.ts   |     100 |      100 |     100 |     100 |                   
  cache.ts      |   66.66 |    76.47 |      50 |   68.18 | 14-28             
  db.ts         |   95.45 |       75 |     100 |     100 | 11                
  errors.ts     |   83.33 |       75 |     100 |   77.77 | 15-16             
- events.ts     |    97.7 |       90 |     100 |   98.64 | 44                
+ events.ts     |   97.93 |     90.9 |     100 |   98.79 | 47                
  promos.ts     |   96.96 |       90 |     100 |   96.66 | 51                
+ questions.ts  |   87.87 |    66.66 |      80 |   93.33 | 46-47             
+ schedule.ts   |   83.33 |       25 |      75 |    90.9 | 34-35             
  schema.ts     |     100 |      100 |     100 |     100 |                   
+ seats.ts      |   97.05 |    95.83 |     100 |     100 | 47                
+ tiers.ts      |    87.5 |       50 |      80 |   93.33 | 36-37             
  validation.ts |   91.66 |       50 |     100 |     100 | 13                
+ waitlist.ts   |   90.38 |    71.42 |     100 |   97.82 | 70                
 ---------------|---------|----------|---------|---------|-------------------
 ```
 
@@ -38,6 +44,14 @@ All files      |   95.81 |    90.59 |   92.06 |   96.48 |
 - ✅ POST /api/admin/check-in › is admin only
 - ✅ GET /api/admin/events/:id/attendees.csv › exports confirmed and cancelled bookings as CSV
 - ✅ GET /api/admin/events/:id/attendees.csv › escapes commas and quotes in names
+- ✅ event-scoped check-in lists › refuses a ticket for a different event when the list is scoped
+
+### `tests/affiliates.test.ts`
+
+- ✅ affiliates › creates an affiliate with an upper-cased code
+- ✅ affiliates › rejects a missing name and a duplicate code
+- ✅ affiliates › credits bookings made with a ref and reports sales per affiliate
+- ✅ affiliates › is admin only
 
 ### `tests/auth.test.ts`
 
@@ -127,6 +141,18 @@ All files      |   95.81 |    90.59 |   92.06 |   96.48 |
 
 - ✅ reports the API is up
 
+### `tests/organizer.test.ts`
+
+- ✅ GET /api/admin/events/:id/summary › reports sales, check-ins, badge counts, daily sales and promo usage for one event
+- ✅ GET /api/admin/events/:id/summary › returns 404 for an unknown event
+- ✅ GET /api/admin/events/:id/orders › lists orders with attendee details, filtered by status and search text
+- ✅ POST /api/admin/bookings/:id/cancel › lets an admin cancel any booking and releases its seats
+- ✅ POST /api/admin/bookings/:id/cancel › cannot cancel twice
+- ✅ event announcements › lets admins post messages that any logged-in user can read, newest first
+- ✅ event announcements › rejects an empty message and non-admins
+- ✅ event branding › stores an accent colour and tagline for the event page and ticket
+- ✅ event branding › rejects a colour that is not a hex code
+
 ### `tests/promo.test.ts`
 
 - ✅ admin promo codes › creates and lists promo codes, normalising the code to upper case
@@ -145,6 +171,13 @@ All files      |   95.81 |    90.59 |   92.06 |   96.48 |
 - ✅ booking with a promo code › never lets a code be used more than its limit, even under contention
 - ✅ booking with a promo code › books at full price when no code is given
 
+### `tests/questions.test.ts`
+
+- ✅ registration questions › lets admins add questions that attendees can list in order
+- ✅ registration questions › rejects an empty label and lets admins delete a question
+- ✅ registration questions › requires answers to required questions when booking
+- ✅ registration questions › stores answers and shows them to admins on orders
+
 ### `tests/redis-features.test.ts`
 
 - ✅ login rate limiting › blocks an email after 5 failed attempts, even with the right password
@@ -152,3 +185,33 @@ All files      |   95.81 |    90.59 |   92.06 |   96.48 |
 - ✅ upcoming events cache › serves the list from cache instead of hitting the database again
 - ✅ upcoming events cache › refreshes after events or seats change through the API
 
+### `tests/schedule.test.ts`
+
+- ✅ lineup and schedule › lists schedule items in time order
+- ✅ lineup and schedule › validates title and time
+- ✅ lineup and schedule › lets admins delete an item, and only admins edit
+
+### `tests/tiers.test.ts`
+
+- ✅ ticket types (tiers) › lets an admin add tiers that anyone logged in can list
+- ✅ ticket types (tiers) › lets an admin change a tier price or seats
+- ✅ ticket types (tiers) › rejects an invalid tier { name: '', price: 10, seats: 5 }
+- ✅ ticket types (tiers) › rejects an invalid tier { name: 'VIP', price: -1, seats: 5 }
+- ✅ ticket types (tiers) › rejects an invalid tier { name: 'VIP', price: 10, seats: 0 }
+- ✅ ticket types (tiers) › charges the tier price and takes seats from both the tier and the event
+- ✅ ticket types (tiers) › requires a ticket type once an event has tiers
+- ✅ ticket types (tiers) › rejects another event's ticket type
+- ✅ ticket types (tiers) › rejects more tickets than the tier has, leaving seats untouched
+- ✅ ticket types (tiers) › returns tier seats on cancellation
+- ✅ ticket types (tiers) › never oversells a tier under contention
+
+### `tests/waitlist.test.ts`
+
+- ✅ joining the waitlist › queues a user when there are not enough seats
+- ✅ joining the waitlist › refuses when seats are available
+- ✅ joining the waitlist › refuses a second entry for the same event
+- ✅ joining the waitlist › respects the per-order limit
+- ✅ joining the waitlist › lets a user see and leave their waitlist entries
+- ✅ automatic confirmation › confirms waiting entries in order when a booking is cancelled, skipping ones that do not fit
+- ✅ automatic confirmation › confirms waiting entries when an admin adds seats
+- ✅ automatic confirmation › shows admins the queue
