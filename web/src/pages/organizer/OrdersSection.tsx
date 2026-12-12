@@ -71,8 +71,14 @@ export function OrdersSection({ attendeesOnly = false }: { attendeesOnly?: boole
                   <td className="px-6 py-3">
                     <p className="font-medium">{o.attendee.name}</p>
                     <p className="text-xs text-muted">{o.attendee.email} · {formatDate(o.bookedAt)}</p>
+                    {o.answers.map((a) => (
+                      <p key={a.label} className="text-xs"><span className="text-muted">{a.label}:</span> {a.answer}</p>
+                    ))}
                   </td>
-                  <td className="px-3 py-3 font-mono text-xs">{o.ticketCode}</td>
+                  <td className="px-3 py-3 font-mono text-xs">
+                    {o.ticketCode}
+                    {o.ticketType && <p className="font-sans text-[11px] text-accent">{o.ticketType.name}</p>}
+                  </td>
                   <td className="px-3 py-3 text-right tabular-nums">{o.tickets}</td>
                   <td className="px-3 py-3 text-right tabular-nums">
                     {formatPrice(o.totalPrice)}

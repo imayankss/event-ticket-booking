@@ -9,11 +9,14 @@ export const useOrganizer = () => useOutletContext<OrganizerContext>();
 type Item = [path: string, icon: string, label: string, badge?: keyof EventSummary];
 const SECTIONS: [string, Item[]][] = [
   ['Overview', [['', '📊', 'Dashboard'], ['reports', '📈', 'Reports']]],
-  ['Setup & design', [['settings', '⚙️', 'Event settings'], ['homepage', '🎨', 'Homepage designer'], ['ticket-design', '🎟️', 'Ticket designer']]],
-  ['Ticketing & sales', [['orders', '🧾', 'Orders', 'orders'], ['promos', '🏷️', 'Promo codes']]],
+  ['Setup & design', [['settings', '⚙️', 'Event settings'], ['homepage', '🎨', 'Homepage designer'], ['ticket-design', '🎟️', 'Ticket designer'], ['schedule', '🎶', 'Lineup & schedule']]],
+  ['Ticketing & sales', [
+    ['tickets', '🎫', 'Tickets & products'], ['orders', '🧾', 'Orders', 'orders'], ['promos', '🏷️', 'Promo codes'],
+    ['questions', '📝', 'Registration questions'], ['affiliates', '🤝', 'Affiliates'],
+  ]],
   ['Guest management', [
     ['attendees', '👥', 'Attendees', 'attendees'], ['check-in', '✅', 'Check-in list'],
-    ['messages', '📣', 'Messages'], ['capacity', '🪑', 'Capacity'],
+    ['waitlist', '⏳', 'Waitlist'], ['messages', '📣', 'Messages'], ['capacity', '🪑', 'Capacity'],
   ]],
 ];
 

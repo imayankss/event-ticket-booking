@@ -30,6 +30,21 @@ export interface Booking {
   status: 'confirmed' | 'cancelled';
   bookedAt: string;
   event: Pick<Event, 'id' | 'name' | 'venue' | 'category' | 'startsAt' | 'accentColor'>;
+  ticketType: { id: number; name: string } | null;
+}
+
+export interface TicketType { id: number; name: string; price: number; seatsAvailable: number }
+export interface Question { id: number; label: string; required: boolean }
+export interface ScheduleItem { id: number; title: string; speaker: string; startsAt: string }
+export interface Affiliate { id: number; code: string; name: string; orders: number; tickets: number; revenue: number }
+export interface WaitlistEntry {
+  id: number;
+  tickets: number;
+  status: 'waiting' | 'confirmed' | 'left';
+  joinedAt: string;
+  position: number;
+  event?: { id: number; name: string; startsAt: string };
+  user?: { name: string; email: string };
 }
 
 /** Calls the API with the stored token and turns `{ error }` responses into thrown Errors. */
@@ -68,6 +83,7 @@ export const CATEGORY_STYLE: Record<Category, { emoji: string; gradient: string 
 
 export interface Order extends Omit<Booking, 'event'> {
   attendee: { name: string; email: string };
+  answers: { label: string; answer: string }[];
 }
 
 export interface EventSummary {

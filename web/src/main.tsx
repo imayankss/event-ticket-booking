@@ -15,6 +15,9 @@ import { OrdersSection } from './pages/organizer/OrdersSection';
 import { OrganizerLayout } from './pages/organizer/OrganizerLayout';
 import { ReportsSection } from './pages/organizer/ReportsSection';
 import {
+  AffiliatesSection, QuestionsSection, ScheduleSection, TicketsSection, WaitlistSection,
+} from './pages/organizer/SalesSections';
+import {
   CapacitySection, CheckInSection, MessagesSection, PromosSection, SettingsSection,
 } from './pages/organizer/SimpleSections';
 import './styles.css';
@@ -56,6 +59,11 @@ function App() {
                 <Route path="check-in" element={<CheckInSection />} />
                 <Route path="messages" element={<MessagesSection />} />
                 <Route path="capacity" element={<CapacitySection />} />
+                <Route path="tickets" element={<TicketsSection />} />
+                <Route path="waitlist" element={<WaitlistSection />} />
+                <Route path="questions" element={<QuestionsSection />} />
+                <Route path="affiliates" element={<AffiliatesSection />} />
+                <Route path="schedule" element={<ScheduleSection />} />
               </Route>
             </>
           )}

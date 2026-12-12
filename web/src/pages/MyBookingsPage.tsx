@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, Booking, CATEGORY_STYLE, formatDate, formatPrice, hasStarted } from '../api';
+import { api, Booking, CATEGORY_STYLE, formatDate, formatPrice, hasStarted, WaitlistEntry } from '../api';
 import { TicketModal } from '../components/TicketModal';
 import { useToast } from '../toast';
 
@@ -12,7 +12,17 @@ export function MyBookingsPage() {
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
   const [ticket, setTicket] = useState<Booking | null>(null);
 
-  const load = () => api<Booking[]>('/bookings/me').then(setBookings, (e) => toast(e.message, 'error'));
+  const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
+
+  const load = () => {
+    api<WaitlistEntry[]>('/waitlist/me').then((w) => setWaitlist(w.filter((e) => e.status === 'waiting')));
+    return api<Booking[]>('/bookings/me').then(setBookings, (e) => toast(e.message, 'error'));
+  };
+
+  const leave = async (entry: WaitlistEntry) => {
+    await api(`/waitlist/${entry.id}`, 'DELETE').then(() => toast('Left the waitlist'), (e) => toast(e.message, 'error'));
+    load();
+  };
   useEffect(() => {
     load();
   }, []);
@@ -42,6 +52,17 @@ export function MyBookingsPage() {
         </div>
       </div>
 
+      {tab === 'upcoming' && waitlist.map((w) => (
+        <div key={w.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-dashed border-accent/50 bg-accent/5 p-4">
+          <span className="text-2xl">⏳</span>
+          <div className="flex-1">
+            <Link to={`/events/${w.event!.id}`} className="font-semibold hover:text-accent">{w.event!.name}</Link>
+            <p className="text-sm text-muted">Waitlist · {w.tickets} ticket{w.tickets > 1 ? 's' : ''} · you're #{w.position} in line</p>
+          </div>
+          <button className="btn-ghost" onClick={() => leave(w)}>Leave</button>
+        </div>
+      ))}
+
       {bookings === null && <div className="skeleton h-28" />}
       {shown?.length === 0 && (
         <div className="py-16 text-center">
@@ -67,7 +88,7 @@ export function MyBookingsPage() {
                 </div>
                 <div className="text-right">
                   <p className="font-bold">{formatPrice(b.totalPrice)}</p>
-                  <p className="text-sm text-muted">{b.tickets} ticket{b.tickets > 1 ? 's' : ''}</p>
+                  <p className="text-sm text-muted">{b.tickets} {b.ticketType?.name ?? ''} ticket{b.tickets > 1 ? 's' : ''}</p>
                 </div>
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${cancelled ? 'bg-danger/10 text-danger' : 'bg-ok/10 text-ok'}`}>
                   {b.status}

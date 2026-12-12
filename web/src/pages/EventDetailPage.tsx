@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { api, Event, formatDate, formatPrice, hasStarted, Message } from '../api';
-import { BookDialog } from '../components/BookDialog';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { api, Event, formatDate, formatPrice, hasStarted, Message, ScheduleItem } from '../api';
+import { BookDialog, refKey } from '../components/BookDialog';
 import { Cover } from '../components/Cover';
 import { isSellingFast } from '../components/EventCard';
+import { Modal } from '../components/Modal';
+import { NumberPrompt } from '../components/NumberPrompt';
 import { useToast } from '../toast';
 
 /** "3d 4h 12m" until the event starts, ticking every second. */
@@ -25,12 +27,19 @@ export function EventDetailPage() {
   const [event, setEvent] = useState<Event | null>(null);
   const [error, setError] = useState('');
   const [booking, setBooking] = useState(false);
+  const [joining, setJoining] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [schedule, setSchedule] = useState<ScheduleItem[]>([]);
+  const [params] = useSearchParams();
   const countdown = useCountdown(event?.startsAt);
 
   useEffect(() => {
+    // Remember an affiliate link (?ref=CODE) so the booking is credited to that partner.
+    const ref = params.get('ref');
+    if (ref) sessionStorage.setItem(refKey(Number(id)), ref);
     api<Event>(`/events/${id}`).then(setEvent, (e) => setError(e.message));
     api<Message[]>(`/events/${id}/messages`).then(setMessages, () => {});
+    api<ScheduleItem[]>(`/events/${id}/schedule`).then(setSchedule, () => {});
   }, [id]);
 
   const share = async () => {
@@ -69,6 +78,23 @@ export function EventDetailPage() {
             <p>📍 {event.venue} · <a className="text-accent" href={mapUrl} target="_blank" rel="noreferrer">View map</a></p>
           </div>
           <p className="leading-relaxed whitespace-pre-line">{event.description || 'More details coming soon.'}</p>
+          {schedule.length > 0 && (
+            <div className="space-y-2 pt-2">
+              <h2 className="font-semibold">🎶 Lineup & schedule</h2>
+              <ol className="relative space-y-3 border-l-2 border-line pl-5">
+                {schedule.map((item) => (
+                  <li key={item.id} className="relative">
+                    <span className="absolute top-1.5 -left-[27px] h-3 w-3 rounded-full bg-accent" />
+                    <p className="font-mono text-xs text-muted">
+                      {new Date(item.startsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                    </p>
+                    <p className="font-medium">{item.title}</p>
+                    {item.speaker && <p className="text-sm text-muted">{item.speaker}</p>}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           {messages.length > 0 && (
             <div className="space-y-2 pt-2">
               <h2 className="font-semibold">📣 Updates from the organizer</h2>
@@ -94,14 +120,29 @@ export function EventDetailPage() {
             {soldOut ? 'Sold out' : isSellingFast(event) ? `🔥 Selling fast: only ${event.seatsAvailable} left` : `${event.seatsAvailable} seats available`}
           </p>
           <p className="text-xs text-muted">Up to {event.maxPerOrder} tickets per order</p>
-          <button className="btn-primary w-full py-3" disabled={soldOut || started} onClick={() => setBooking(true)}>
-            {started ? 'Event has started' : soldOut ? 'Sold out' : 'Book tickets'}
-          </button>
+          {soldOut && !started ? (
+            <button className="btn-primary w-full py-3" onClick={() => setJoining(true)}>Join waitlist</button>
+          ) : (
+            <button className="btn-primary w-full py-3" disabled={started} onClick={() => setBooking(true)}>
+              {started ? 'Event has started' : 'Book tickets'}
+            </button>
+          )}
           <button className="btn-ghost w-full" onClick={share}>Share event</button>
         </aside>
       </div>
 
       {booking && <BookDialog event={event} onClose={() => setBooking(false)} />}
+      {joining && (
+        <Modal title={`Waitlist · ${event.name}`} onClose={() => setJoining(false)}>
+          <p className="mb-3 text-sm text-muted">If seats free up, we book them for you automatically, first come first served.</p>
+          <NumberPrompt label="Tickets wanted" max={event.maxPerOrder} submitLabel="Join waitlist"
+            onSubmit={async (tickets) => {
+              await api(`/events/${event.id}/waitlist`, 'POST', { tickets });
+              setJoining(false);
+              toast("You're on the waitlist. Check My bookings for your place.");
+            }} />
+        </Modal>
+      )}
     </div>
   );
 }

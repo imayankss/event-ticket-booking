@@ -139,7 +139,8 @@ adminRouter.get('/events/:id/orders', async (req, res) => {
        b.booked_at AS "bookedAt", b.checked_in_at AS "checkedInAt",
        json_build_object('name', u.name, 'email', u.email) AS attendee,
        COALESCE((SELECT json_agg(json_build_object('label', q.label, 'answer', a.answer) ORDER BY q.id)
-         FROM booking_answers a JOIN questions q ON q.id = a.question_id WHERE a.booking_id = b.id), '[]') AS answers
+         FROM booking_answers a JOIN questions q ON q.id = a.question_id WHERE a.booking_id = b.id), '[]') AS answers,
+       (SELECT json_build_object('id', t.id, 'name', t.name) FROM ticket_types t WHERE t.id = b.ticket_type_id) AS "ticketType"
      FROM bookings b JOIN users u ON u.id = b.user_id
      WHERE b.event_id = $1
        AND ($2::text IS NULL OR b.status = $2)
