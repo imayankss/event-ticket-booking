@@ -103,6 +103,25 @@ CREATE TABLE IF NOT EXISTS booking_answers (
   PRIMARY KEY (booking_id, question_id)
 );
 
+-- Partner referral codes; bookings made via ?ref=CODE are credited to them.
+CREATE TABLE IF NOT EXISTS affiliates (
+  id SERIAL PRIMARY KEY,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  code TEXT NOT NULL,
+  name TEXT NOT NULL,
+  UNIQUE (event_id, code)
+);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS affiliate_code TEXT;
+
+-- The event's lineup: talks, sets and sessions.
+CREATE TABLE IF NOT EXISTS schedule_items (
+  id SERIAL PRIMARY KEY,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  speaker TEXT NOT NULL DEFAULT '',
+  starts_at TIMESTAMPTZ NOT NULL
+);
+
 -- Retried or double-clicked bookings carry the same key and resolve to one booking.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS bookings_user_idempotency_key ON bookings (user_id, idempotency_key);

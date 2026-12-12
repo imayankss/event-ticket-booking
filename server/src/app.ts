@@ -5,7 +5,9 @@ import { bookingsRouter } from './bookings';
 import { ensureSchema } from './db';
 import { errorHandler } from './errors';
 import { eventsRouter } from './events';
+import { affiliatesRouter } from './affiliates';
 import { promosRouter } from './promos';
+import { scheduleRouter } from './schedule';
 import { questionsRouter } from './questions';
 import { tiersRouter } from './tiers';
 import { waitlistRouter } from './waitlist';
@@ -25,6 +27,6 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRouter);
 app.use('/api/events', requireAuth, eventsRouter);
 app.use('/api/admin', requireAuth, requireAdmin, adminRouter);
-app.use('/api', requireAuth, bookingsRouter, promosRouter, tiersRouter, waitlistRouter, questionsRouter);
+app.use('/api', requireAuth, bookingsRouter, promosRouter, tiersRouter, waitlistRouter, questionsRouter, affiliatesRouter, scheduleRouter);
 
 app.use(errorHandler);

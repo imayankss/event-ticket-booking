@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { matchAffiliate } from './affiliates';
 import { pool, withTransaction } from './db';
 import { HttpError } from './errors';
 import { invalidateEvents } from './events';
@@ -14,6 +15,7 @@ const bookSchema = z.object({
   promoCode: z.string().trim().optional(),
   ticketTypeId: z.number().int().optional(),
   answers: answersSchema,
+  ref: z.string().optional(),
 });
 
 /** A booking in the API's shape, with a summary of its event. */
@@ -32,7 +34,7 @@ export const findBooking = async (id: number) =>
 export const bookingsRouter = Router();
 
 bookingsRouter.post('/events/:id/book', async (req, res) => {
-  const { tickets, promoCode, ticketTypeId, answers } = bookSchema.parse(req.body);
+  const { tickets, promoCode, ticketTypeId, answers, ref } = bookSchema.parse(req.body);
   const eventId = parseId(req.params.id, 'Event');
   const userId = req.user!.id;
   const key = req.get('Idempotency-Key') ?? null;
@@ -49,10 +51,11 @@ bookingsRouter.post('/events/:id/book', async (req, res) => {
       // Price is snapshotted now; a failed promo throws and rolls the seats back too.
       const subtotal = seats.price * tickets;
       const promo = promoCode ? await redeemPromo(db, promoCode, subtotal) : { code: null, discount: 0 };
+      const affiliate = await matchAffiliate(db, eventId, ref);
       const inserted = await db.query(
-        `INSERT INTO bookings (user_id, event_id, ticket_type_id, tickets, total_price, discount, promo_code, idempotency_key)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [userId, eventId, seats.ticketTypeId, tickets, subtotal - promo.discount, promo.discount, promo.code, key],
+        `INSERT INTO bookings (user_id, event_id, ticket_type_id, tickets, total_price, discount, promo_code, affiliate_code, idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+        [userId, eventId, seats.ticketTypeId, tickets, subtotal - promo.discount, promo.discount, promo.code, affiliate, key],
       );
       await saveAnswers(db, eventId, inserted.rows[0].id, answers);
       return inserted.rows[0].id;
