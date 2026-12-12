@@ -99,3 +99,20 @@ describe('GET /api/admin/events/:id/attendees.csv', () => {
     expect(res.text).toContain('"Doe, ""JD""",jd@test.com');
   });
 });
+
+describe('event-scoped check-in lists', () => {
+  it('refuses a ticket for a different event when the list is scoped', async () => {
+    const [rock, jazz] = [await createEvent({ code: 'ROCK' }), await createEvent({ code: 'JAZZ' })];
+    const booking = await book(rock.id, await userAuth(), 1);
+
+    const res = await api().post('/api/admin/check-in').set('Authorization', await adminAuth())
+      .send({ ticketCode: booking.ticketCode, eventId: jazz.id });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/different event/i);
+
+    const ok = await api().post('/api/admin/check-in').set('Authorization', await adminAuth())
+      .send({ ticketCode: booking.ticketCode, eventId: rock.id });
+    expect(ok.status).toBe(200);
+  });
+});
