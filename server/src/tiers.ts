@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAdmin } from './auth';
-import { pool } from './db';
+import { pool, withTransaction } from './db';
 import { HttpError } from './errors';
 import { invalidateEvents } from './events';
 import { parseId, positiveInt } from './validation';
+import { promoteWaitlist } from './waitlist';
 
 const COLUMNS = `id, name, price::float8 AS price, seats_available AS "seatsAvailable"`;
 
@@ -48,5 +49,11 @@ tiersRouter.put('/admin/ticket-types/:id', requireAdmin, async (req, res) => {
     [parseId(req.params.id, 'Ticket type'), t.name ?? null, t.price ?? null, t.seats ?? null],
   );
   if (!rows[0]) throw new HttpError(404, 'Ticket type not found');
+  // More tier seats may let waiting buyers in.
+  await withTransaction(async (db) => {
+    const { rows: owner } = await db.query('SELECT event_id FROM ticket_types WHERE id = $1', [rows[0].id]);
+    await promoteWaitlist(db, owner[0].event_id);
+  });
+  await invalidateEvents();
   res.json(rows[0]);
 });

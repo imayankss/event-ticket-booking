@@ -76,6 +76,19 @@ CREATE TABLE IF NOT EXISTS ticket_types (
 );
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS ticket_type_id INTEGER REFERENCES ticket_types(id) ON DELETE SET NULL;
 
+-- Waitlist: confirmed automatically, oldest first, when seats free up.
+CREATE TABLE IF NOT EXISTS waitlist (
+  id SERIAL PRIMARY KEY,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ticket_type_id INTEGER REFERENCES ticket_types(id) ON DELETE CASCADE,
+  tickets INTEGER NOT NULL CHECK (tickets > 0),
+  status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'confirmed', 'left')),
+  booking_id INTEGER REFERENCES bookings(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS waitlist_one_entry ON waitlist (event_id, user_id) WHERE status = 'waiting';
+
 -- Retried or double-clicked bookings carry the same key and resolve to one booking.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS bookings_user_idempotency_key ON bookings (user_id, idempotency_key);

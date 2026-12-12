@@ -5,6 +5,7 @@ import { HttpError } from './errors';
 import { invalidateEvents } from './events';
 import { redeemPromo } from './promos';
 import { releaseSeats, reserveSeats } from './seats';
+import { promoteWaitlist } from './waitlist';
 import { parseId, positiveInt } from './validation';
 
 const bookSchema = z.object({
@@ -93,6 +94,7 @@ export async function cancelBooking(bookingId: number, ownerId?: number) {
 
     await db.query(`UPDATE bookings SET status = 'cancelled' WHERE id = $1`, [bookingId]);
     await releaseSeats(db, booking);
+    await promoteWaitlist(db, booking.event_id);
   });
   await invalidateEvents();
   return findBooking(bookingId);

@@ -7,6 +7,7 @@ import { errorHandler } from './errors';
 import { eventsRouter } from './events';
 import { promosRouter } from './promos';
 import { tiersRouter } from './tiers';
+import { waitlistRouter } from './waitlist';
 
 export const app = express();
 
@@ -23,6 +24,6 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRouter);
 app.use('/api/events', requireAuth, eventsRouter);
 app.use('/api/admin', requireAuth, requireAdmin, adminRouter);
-app.use('/api', requireAuth, bookingsRouter, promosRouter, tiersRouter);
+app.use('/api', requireAuth, bookingsRouter, promosRouter, tiersRouter, waitlistRouter);
 
 app.use(errorHandler);

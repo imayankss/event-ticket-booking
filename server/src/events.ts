@@ -2,9 +2,10 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAdmin } from './auth';
 import { store } from './cache';
-import { pool } from './db';
+import { pool, withTransaction } from './db';
 import { HttpError } from './errors';
 import { parseId, positiveInt } from './validation';
+import { promoteWaitlist } from './waitlist';
 
 export const CATEGORIES = ['concert', 'conference', 'sports', 'theatre'] as const;
 
@@ -152,12 +153,16 @@ const addSeatsSchema = z.object({ seats: positiveInt('Seats') });
 
 eventsRouter.post('/:id/add-seats', requireAdmin, async (req, res) => {
   const { seats } = addSeatsSchema.parse(req.body);
-  const { rows } = await pool.query(
-    `UPDATE events SET seats_available = seats_available + $2 WHERE id = $1 RETURNING ${EVENT_COLUMNS}`,
-    [parseId(req.params.id, 'Event'), seats],
-  );
-  if (!rows[0]) throw new HttpError(404, 'Event not found');
+  const id = parseId(req.params.id, 'Event');
+  // New seats go to the waitlist first, in the same transaction.
+  const found = await withTransaction(async (db) => {
+    const { rowCount } = await db.query('UPDATE events SET seats_available = seats_available + $2 WHERE id = $1', [id, seats]);
+    if (rowCount) await promoteWaitlist(db, id);
+    return rowCount;
+  });
+  if (!found) throw new HttpError(404, 'Event not found');
   await invalidateEvents();
+  const { rows } = await pool.query(`SELECT ${EVENT_COLUMNS} FROM events WHERE id = $1`, [id]);
   res.json(rows[0]);
 });
 
