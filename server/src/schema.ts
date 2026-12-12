@@ -66,6 +66,16 @@ CREATE TABLE IF NOT EXISTS event_messages (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Ticket tiers: their own price and a seat cap within the event's seats.
+CREATE TABLE IF NOT EXISTS ticket_types (
+  id SERIAL PRIMARY KEY,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
+  seats_available INTEGER NOT NULL CHECK (seats_available >= 0)
+);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS ticket_type_id INTEGER REFERENCES ticket_types(id) ON DELETE SET NULL;
+
 -- Retried or double-clicked bookings carry the same key and resolve to one booking.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS bookings_user_idempotency_key ON bookings (user_id, idempotency_key);
