@@ -195,16 +195,34 @@ npm run typecheck         # TypeScript across API and SPA
 
 ## My AI Usage
 
-**Tool:** Claude (Claude Code, Anthropic).
+**Tool:** Claude Code (Anthropic), run in the cloud against this repository.
 
-**How I used it:**
+### What the AI did
 
-- Generating boilerplate: project scaffold, Jest/Postgres test setup, Vite + Tailwind setup and the Vercel entry point.
-- Writing tests: drafting the failing test suites for each business rule before implementation.
-- Debugging: for example, tracking down a connection-pool deadlock in the 50-buyer concurrency test, a Postgres type-inference error in the booking insert, a Tailwind v4 `@apply` build error, and promo codes leaking between tests.
-- Reviewing design options, such as the concurrency approach (atomic update and idempotency keys versus seat holds and waitlists), and studying an open-source event platform for feature ideas (no code was copied).
+Claude Code wrote most of this project. That includes:
 
-Commits where AI did this work carry a `Co-authored-by` trailer.
+- **Implementation:** the Express API, the Postgres schema and queries, JWT auth, Redis (Upstash) rate limiting and caching, the concurrency-safe booking logic, and every later feature (promo codes, check-in, ticket tiers, waitlist, registration questions, affiliates, lineup).
+- **Tests:** all 141 Jest/Supertest tests. It worked test-first: each feature starts with a `test:` commit of failing tests, followed by the `feat:` commit that makes them pass.
+- **Frontend:** the React + Vite + Tailwind app, including the organizer area.
+- **Debugging:** for example, a connection-pool deadlock in the 50-buyer concurrency test, a Postgres type-inference error in the booking insert, a Tailwind v4 `@apply` build error, and promo codes leaking between tests.
+- **Docs:** this README, the test report and the screenshots.
+
+### What I did
+
+- Chose the stack (Node + TypeScript + Express, Jest, Neon Postgres, React + Vite + Tailwind, Vercel).
+- Approved every architecture decision and the scope before it was built. That covered the concurrency approach (an atomic conditional update plus Idempotency-Key, rather than seat holds), adding Redis via Upstash for rate limiting and caching, the visual theme, and which features to add in each round.
+- Reviewed the plans, the code and the running app, and asked for changes.
+- Set up the deployment myself: the Vercel project, the Neon database, and all secrets and environment variables. No keys were shared with the AI.
+
+### Commit attribution
+
+Commits for repetitive work (boilerplate, tests, debugging) carry a `Co-authored-by: Claude` trailer. Feature commits do not, but as described above, Claude Code wrote most of those too. Treat the trailers as a partial marker, not a full measure of AI involvement.
+
+### Reflection
+
+AI changed my role from writing code to directing and reviewing it. Most of my time went into deciding what to build, weighing trade-offs (such as how to stop overselling under concurrent bookings), and checking the output. The test-first loop helped a lot here: failing tests written up front made each AI change easy to verify, and the red-to-green commit history shows that it happened. The speed also made it easy to grow the scope, so I had to make deliberate calls about what to approve. The main risk is understanding the code less deeply than if I had typed it myself, which I tried to offset by reviewing each plan and design decision before implementation.
+
+See [prompts/README.md](prompts/README.md) for where the full chat history lives.
 
 ## Notes
 
