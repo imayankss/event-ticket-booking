@@ -35,20 +35,25 @@ adminRouter.get('/stats', async (_req, res) => {
   });
 });
 
-const checkInSchema = z.object({ ticketCode: z.string().trim().toUpperCase().min(1, 'Ticket code is required') });
+const checkInSchema = z.object({
+  ticketCode: z.string().trim().toUpperCase().min(1, 'Ticket code is required'),
+  eventId: z.number().int().optional(), // set by an event's check-in list to reject other events' tickets
+});
 
 /** Marks a ticket as used at the door. The conditional UPDATE makes a double check-in impossible. */
 adminRouter.post('/check-in', async (req, res) => {
-  const { ticketCode } = checkInSchema.parse(req.body);
+  const { ticketCode, eventId = null } = checkInSchema.parse(req.body);
   const updated = await pool.query(
     `UPDATE bookings SET checked_in_at = now()
-     WHERE ticket_code = $1 AND status = 'confirmed' AND checked_in_at IS NULL RETURNING id`,
-    [ticketCode],
+     WHERE ticket_code = $1 AND status = 'confirmed' AND checked_in_at IS NULL
+       AND ($2::int IS NULL OR event_id = $2) RETURNING id`,
+    [ticketCode, eventId],
   );
 
   if (!updated.rows[0]) {
-    const { rows } = await pool.query('SELECT status, checked_in_at FROM bookings WHERE ticket_code = $1', [ticketCode]);
+    const { rows } = await pool.query('SELECT status, checked_in_at, event_id FROM bookings WHERE ticket_code = $1', [ticketCode]);
     if (!rows[0]) throw new HttpError(404, 'No ticket with that code');
+    if (eventId !== null && rows[0].event_id !== eventId) throw new HttpError(400, 'This ticket is for a different event');
     if (rows[0].status === 'cancelled') throw new HttpError(400, 'This booking was cancelled');
     throw new HttpError(409, `Already checked in at ${rows[0].checked_in_at.toISOString()}`);
   }

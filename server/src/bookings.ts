@@ -18,7 +18,7 @@ const BOOKING_SELECT = `
     b.discount::float8 AS discount, b.promo_code AS "promoCode", b.status,
     b.booked_at AS "bookedAt", b.checked_in_at AS "checkedInAt",
     json_build_object('id', e.id, 'name', e.name, 'venue', e.venue,
-      'category', e.category, 'startsAt', e.starts_at) AS event
+      'category', e.category, 'startsAt', e.starts_at, 'accentColor', e.accent_color) AS event
   FROM bookings b JOIN events e ON e.id = b.event_id`;
 
 export const findBooking = async (id: number) =>
