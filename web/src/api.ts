@@ -15,6 +15,8 @@ export interface Event {
   description: string;
   imageUrl: string | null;
   maxPerOrder: number;
+  accentColor: string | null;
+  tagline: string;
 }
 
 export interface Booking {
@@ -27,7 +29,7 @@ export interface Booking {
   checkedInAt: string | null;
   status: 'confirmed' | 'cancelled';
   bookedAt: string;
-  event: Pick<Event, 'id' | 'name' | 'venue' | 'category' | 'startsAt'>;
+  event: Pick<Event, 'id' | 'name' | 'venue' | 'category' | 'startsAt' | 'accentColor'>;
 }
 
 /** Calls the API with the stored token and turns `{ error }` responses into thrown Errors. */
@@ -63,3 +65,32 @@ export const CATEGORY_STYLE: Record<Category, { emoji: string; gradient: string 
   sports: { emoji: '🏟️', gradient: 'from-emerald-500 to-teal-600' },
   theatre: { emoji: '🎭', gradient: 'from-amber-500 to-rose-600' },
 };
+
+export interface Order extends Omit<Booking, 'event'> {
+  attendee: { name: string; email: string };
+}
+
+export interface EventSummary {
+  event: Event;
+  revenue: number;
+  ticketsSold: number;
+  checkedIn: number;
+  orders: number;
+  attendees: number;
+  dailySales: { day: string; tickets: number; revenue: number }[];
+  promoUsage: { code: string; bookings: number; discount: number }[];
+}
+
+export interface Message { id: number; body: string; createdAt: string }
+
+/** Fetches a CSV/file with the auth header and saves it; a plain link can't send the token. */
+export async function download(path: string, filename: string) {
+  const res = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+  saveBlob(await res.blob(), filename);
+}
+
+export function saveBlob(blob: Blob, filename: string) {
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: filename });
+  link.click();
+  URL.revokeObjectURL(link.href);
+}

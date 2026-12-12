@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, Category, CATEGORY_STYLE, formatDate, formatPrice } from '../../api';
+import { Link } from 'react-router-dom';
+import { api, Category, CATEGORY_STYLE, download, formatDate, formatPrice } from '../../api';
 import { useToast } from '../../toast';
 
 interface EventStats {
@@ -9,19 +10,6 @@ interface EventStats {
 interface Stats {
   totals: { revenue: number; ticketsSold: number; bookings: number; upcomingEvents: number };
   events: EventStats[];
-}
-
-/** Downloads the attendee CSV; a plain link can't send the Authorization header. */
-async function downloadCsv(event: EventStats) {
-  const res = await fetch(`/api/admin/events/${event.id}/attendees.csv`, {
-    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-  });
-  const link = Object.assign(document.createElement('a'), {
-    href: URL.createObjectURL(await res.blob()),
-    download: `${event.code}-attendees.csv`,
-  });
-  link.click();
-  URL.revokeObjectURL(link.href);
 }
 
 export function StatsTab() {
@@ -80,7 +68,9 @@ export function StatsTab() {
                   </div>
                 </td>
                 <td className="px-6 py-3 text-right">
-                  <button className="text-xs font-semibold text-accent" onClick={() => downloadCsv(e)}>⬇ CSV</button>
+                  <button className="mr-4 text-xs font-semibold text-muted hover:text-ink"
+                    onClick={() => download(`/admin/events/${e.id}/attendees.csv`, `${e.code}-attendees.csv`)}>⬇ CSV</button>
+                  <Link to={`/admin/events/${e.id}`} className="text-xs font-semibold text-accent">Manage →</Link>
                 </td>
               </tr>
             ))}

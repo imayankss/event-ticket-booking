@@ -6,7 +6,6 @@ interface Props {
   event: Event;
   isAdmin: boolean;
   onBook: () => void;
-  onEdit: () => void;
   onAddSeats: () => void;
   onDuplicate?: () => void;
   onDelete: () => void;
@@ -14,7 +13,7 @@ interface Props {
 
 export const isSellingFast = (e: Event) => e.seatsAvailable > 0 && e.seatsAvailable <= 20;
 
-export function EventCard({ event, isAdmin, onBook, onEdit, onAddSeats, onDuplicate, onDelete }: Props) {
+export function EventCard({ event, isAdmin, onBook, onAddSeats, onDuplicate, onDelete }: Props) {
   const soldOut = event.seatsAvailable === 0;
   const started = hasStarted(event.startsAt);
   const date = new Date(event.startsAt);
@@ -58,7 +57,7 @@ export function EventCard({ event, isAdmin, onBook, onEdit, onAddSeats, onDuplic
 
         {isAdmin && (
           <div className={`grid gap-2 border-t border-line pt-3 ${onDuplicate ? 'grid-cols-4' : 'grid-cols-3'}`}>
-            <button className="btn-ghost px-2" onClick={onEdit}>Edit</button>
+            <Link to={`/admin/events/${event.id}`} className="btn-ghost px-2">Manage</Link>
             <button className="btn-ghost px-2" onClick={onAddSeats}>+ Seats</button>
             {onDuplicate && <button className="btn-ghost px-2" onClick={onDuplicate}>Copy</button>}
             <button className="btn-danger px-2" onClick={onDelete}>Delete</button>

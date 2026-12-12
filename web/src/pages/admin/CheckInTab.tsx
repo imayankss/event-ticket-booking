@@ -15,8 +15,8 @@ type Result = { ok: true; data: CheckIn } | { ok: false; error: string } | null;
 declare const BarcodeDetector: { new (opts: { formats: string[] }): { detect(src: HTMLVideoElement): Promise<{ rawValue: string }[]> } };
 const canScan = typeof window !== 'undefined' && 'BarcodeDetector' in window;
 
-/** Door check-in: scan a QR with the camera or type the ticket code. */
-export function CheckInTab() {
+/** Door check-in: scan a QR with the camera or type the code. With `eventId`, other events' tickets are refused. */
+export function CheckInTab({ eventId, onCheckedIn }: { eventId?: number; onCheckedIn?: () => void }) {
   const [code, setCode] = useState('');
   const [result, setResult] = useState<Result>(null);
   const [scanning, setScanning] = useState(false);
@@ -24,7 +24,8 @@ export function CheckInTab() {
 
   const checkIn = async (ticketCode: string) => {
     try {
-      setResult({ ok: true, data: await api<CheckIn>('/admin/check-in', 'POST', { ticketCode }) });
+      setResult({ ok: true, data: await api<CheckIn>('/admin/check-in', 'POST', { ticketCode, eventId }) });
+      onCheckedIn?.();
     } catch (err) {
       setResult({ ok: false, error: (err as Error).message });
     }

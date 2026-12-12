@@ -9,6 +9,14 @@ import { EventDetailPage } from './pages/EventDetailPage';
 import { EventsPage } from './pages/EventsPage';
 import { LandingPage } from './pages/LandingPage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
+import { DashboardSection } from './pages/organizer/DashboardSection';
+import { DesignerSection } from './pages/organizer/DesignerSection';
+import { OrdersSection } from './pages/organizer/OrdersSection';
+import { OrganizerLayout } from './pages/organizer/OrganizerLayout';
+import { ReportsSection } from './pages/organizer/ReportsSection';
+import {
+  CapacitySection, CheckInSection, MessagesSection, PromosSection, SettingsSection,
+} from './pages/organizer/SimpleSections';
 import './styles.css';
 import './theme';
 import { ToastProvider } from './toast';
@@ -33,7 +41,24 @@ function App() {
           <Route path="/" element={<EventsPage />} />
           <Route path="/events/:id" element={<EventDetailPage />} />
           <Route path="/bookings" element={<MyBookingsPage />} />
-          {user.role === 'admin' && <Route path="/admin" element={<AdminPage />} />}
+          {user.role === 'admin' && (
+            <>
+              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/admin/events/:id" element={<OrganizerLayout />}>
+                <Route index element={<DashboardSection />} />
+                <Route path="reports" element={<ReportsSection />} />
+                <Route path="settings" element={<SettingsSection />} />
+                <Route path="homepage" element={<DesignerSection key="homepage" preview="homepage" />} />
+                <Route path="ticket-design" element={<DesignerSection key="ticket" preview="ticket" />} />
+                <Route path="orders" element={<OrdersSection key="orders" />} />
+                <Route path="promos" element={<PromosSection />} />
+                <Route path="attendees" element={<OrdersSection key="attendees" attendeesOnly />} />
+                <Route path="check-in" element={<CheckInSection />} />
+                <Route path="messages" element={<MessagesSection />} />
+                <Route path="capacity" element={<CapacitySection />} />
+              </Route>
+            </>
+          )}
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

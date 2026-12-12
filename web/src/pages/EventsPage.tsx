@@ -101,7 +101,6 @@ export function EventsPage() {
         {events?.map((event) => (
           <EventCard key={event.id} event={event} isAdmin={isAdmin}
             onBook={() => setDialog({ kind: 'book', event })}
-            onEdit={() => setDialog({ kind: 'edit', event })}
             onAddSeats={() => setDialog({ kind: 'seats', event })}
             onDuplicate={() => setDialog({ kind: 'copy', event })}
             onDelete={() => remove(event)} />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, Event, formatDate, formatPrice, hasStarted } from '../api';
+import { api, Event, formatDate, formatPrice, hasStarted, Message } from '../api';
 import { BookDialog } from '../components/BookDialog';
 import { Cover } from '../components/Cover';
 import { isSellingFast } from '../components/EventCard';
@@ -25,10 +25,12 @@ export function EventDetailPage() {
   const [event, setEvent] = useState<Event | null>(null);
   const [error, setError] = useState('');
   const [booking, setBooking] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
   const countdown = useCountdown(event?.startsAt);
 
   useEffect(() => {
     api<Event>(`/events/${id}`).then(setEvent, (e) => setError(e.message));
+    api<Message[]>(`/events/${id}/messages`).then(setMessages, () => {});
   }, [id]);
 
   const share = async () => {
@@ -48,7 +50,12 @@ export function EventDetailPage() {
   return (
     <div className="space-y-6">
       <Link to="/" className="text-sm text-muted hover:text-ink">← All events</Link>
-      <Cover event={event} className="h-64 rounded-3xl md:h-80" />
+      <div className="relative overflow-hidden rounded-3xl">
+        <Cover event={event} className="h-64 md:h-80" />
+        {event.tagline && (
+          <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-6 text-lg font-medium text-white">{event.tagline}</p>
+        )}
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
@@ -62,6 +69,17 @@ export function EventDetailPage() {
             <p>📍 {event.venue} · <a className="text-accent" href={mapUrl} target="_blank" rel="noreferrer">View map</a></p>
           </div>
           <p className="leading-relaxed whitespace-pre-line">{event.description || 'More details coming soon.'}</p>
+          {messages.length > 0 && (
+            <div className="space-y-2 pt-2">
+              <h2 className="font-semibold">📣 Updates from the organizer</h2>
+              {messages.map((m) => (
+                <div key={m.id} className="rounded-xl border border-line bg-surface p-3 text-sm">
+                  <p className="whitespace-pre-line">{m.body}</p>
+                  <p className="mt-1 text-xs text-muted">{formatDate(m.createdAt)}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <aside className="card h-fit space-y-4 lg:sticky lg:top-20">

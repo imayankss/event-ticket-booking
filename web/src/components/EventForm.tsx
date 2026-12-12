@@ -5,7 +5,7 @@ type Draft = Omit<Event, 'id'>;
 
 const empty: Draft = {
   code: '', name: '', venue: '', category: 'concert', startsAt: '', price: 0, seatsAvailable: 0,
-  description: '', imageUrl: null, maxPerOrder: 10,
+  description: '', imageUrl: null, maxPerOrder: 10, accentColor: null, tagline: '',
 };
 
 /** `datetime-local` inputs want local "YYYY-MM-DDTHH:mm" rather than UTC ISO strings. */
