@@ -89,6 +89,20 @@ CREATE TABLE IF NOT EXISTS waitlist (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS waitlist_one_entry ON waitlist (event_id, user_id) WHERE status = 'waiting';
 
+-- Custom registration questions, answered at booking.
+CREATE TABLE IF NOT EXISTS questions (
+  id SERIAL PRIMARY KEY,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  label TEXT NOT NULL,
+  required BOOLEAN NOT NULL DEFAULT false
+);
+CREATE TABLE IF NOT EXISTS booking_answers (
+  booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+  question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+  answer TEXT NOT NULL,
+  PRIMARY KEY (booking_id, question_id)
+);
+
 -- Retried or double-clicked bookings carry the same key and resolve to one booking.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS bookings_user_idempotency_key ON bookings (user_id, idempotency_key);

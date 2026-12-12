@@ -4,6 +4,7 @@ import { pool, withTransaction } from './db';
 import { HttpError } from './errors';
 import { invalidateEvents } from './events';
 import { redeemPromo } from './promos';
+import { answersSchema, saveAnswers } from './questions';
 import { releaseSeats, reserveSeats } from './seats';
 import { promoteWaitlist } from './waitlist';
 import { parseId, positiveInt } from './validation';
@@ -12,6 +13,7 @@ const bookSchema = z.object({
   tickets: positiveInt('Tickets'),
   promoCode: z.string().trim().optional(),
   ticketTypeId: z.number().int().optional(),
+  answers: answersSchema,
 });
 
 /** A booking in the API's shape, with a summary of its event. */
@@ -30,7 +32,7 @@ export const findBooking = async (id: number) =>
 export const bookingsRouter = Router();
 
 bookingsRouter.post('/events/:id/book', async (req, res) => {
-  const { tickets, promoCode, ticketTypeId } = bookSchema.parse(req.body);
+  const { tickets, promoCode, ticketTypeId, answers } = bookSchema.parse(req.body);
   const eventId = parseId(req.params.id, 'Event');
   const userId = req.user!.id;
   const key = req.get('Idempotency-Key') ?? null;
@@ -52,6 +54,7 @@ bookingsRouter.post('/events/:id/book', async (req, res) => {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
         [userId, eventId, seats.ticketTypeId, tickets, subtotal - promo.discount, promo.discount, promo.code, key],
       );
+      await saveAnswers(db, eventId, inserted.rows[0].id, answers);
       return inserted.rows[0].id;
     }).catch((err) => {
       // A concurrent request with the same key committed first; ours rolled back, so return theirs.
