@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from './db';
 import { HttpError } from './errors';
+import { cancelBooking } from './bookings';
+import { EVENT_COLUMNS } from './events';
 import { parseId } from './validation';
 
 export const adminRouter = Router();
@@ -80,4 +82,79 @@ adminRouter.get('/events/:id/attendees.csv', async (req, res) => {
   const lines = [columns.join(','), ...rows.map((r) => columns.map((c) => csvField(r[c])).join(','))];
 
   res.type('text/csv').attachment(`attendees-event-${req.params.id}.csv`).send(lines.join('\n') + '\n');
+});
+
+/** Ensures the event exists and returns it, so per-event pages 404 cleanly. */
+async function findEvent(rawId: string) {
+  const { rows } = await pool.query(`SELECT ${EVENT_COLUMNS} FROM events WHERE id = $1`, [parseId(rawId, 'Event')]);
+  if (!rows[0]) throw new HttpError(404, 'Event not found');
+  return rows[0];
+}
+
+/** Everything the per-event dashboard and sidebar badges need, in one call. */
+adminRouter.get('/events/:id/summary', async (req, res) => {
+  const event = await findEvent(req.params.id);
+  const [totals, daily, promos] = await Promise.all([
+    pool.query(
+      `SELECT
+         COALESCE(SUM(total_price) FILTER (WHERE status = 'confirmed'), 0)::float8 AS revenue,
+         COALESCE(SUM(tickets) FILTER (WHERE status = 'confirmed'), 0)::int AS "ticketsSold",
+         COALESCE(SUM(tickets) FILTER (WHERE status = 'confirmed' AND checked_in_at IS NOT NULL), 0)::int AS "checkedIn",
+         COUNT(*)::int AS orders,
+         COUNT(DISTINCT user_id) FILTER (WHERE status = 'confirmed')::int AS attendees
+       FROM bookings WHERE event_id = $1`,
+      [event.id],
+    ),
+    pool.query(
+      `SELECT to_char(booked_at, 'YYYY-MM-DD') AS day, SUM(tickets)::int AS tickets, SUM(total_price)::float8 AS revenue
+       FROM bookings WHERE event_id = $1 AND status = 'confirmed' GROUP BY day ORDER BY day`,
+      [event.id],
+    ),
+    pool.query(
+      `SELECT promo_code AS code, COUNT(*)::int AS bookings, SUM(discount)::float8 AS discount
+       FROM bookings WHERE event_id = $1 AND status = 'confirmed' AND promo_code IS NOT NULL
+       GROUP BY promo_code ORDER BY bookings DESC`,
+      [event.id],
+    ),
+  ]);
+  res.json({ event, ...totals.rows[0], dailySales: daily.rows, promoUsage: promos.rows });
+});
+
+const ordersQuery = z.object({
+  status: z.enum(['confirmed', 'cancelled']).optional(),
+  q: z.string().trim().optional(),
+});
+
+adminRouter.get('/events/:id/orders', async (req, res) => {
+  const event = await findEvent(req.params.id);
+  const { status, q } = ordersQuery.parse(req.query);
+  const { rows } = await pool.query(
+    `SELECT b.id, b.ticket_code AS "ticketCode", b.tickets, b.total_price::float8 AS "totalPrice",
+       b.discount::float8 AS discount, b.promo_code AS "promoCode", b.status,
+       b.booked_at AS "bookedAt", b.checked_in_at AS "checkedInAt",
+       json_build_object('name', u.name, 'email', u.email) AS attendee
+     FROM bookings b JOIN users u ON u.id = b.user_id
+     WHERE b.event_id = $1
+       AND ($2::text IS NULL OR b.status = $2)
+       AND ($3::text IS NULL OR u.name ILIKE '%' || $3 || '%' OR u.email ILIKE '%' || $3 || '%' OR b.ticket_code ILIKE '%' || $3 || '%')
+     ORDER BY b.booked_at DESC, b.id DESC`,
+    [event.id, status ?? null, q || null],
+  );
+  res.json(rows);
+});
+
+adminRouter.post('/bookings/:id/cancel', async (req, res) => {
+  res.json(await cancelBooking(parseId(req.params.id, 'Booking')));
+});
+
+const messageSchema = z.object({ body: z.string().trim().min(1, 'Message cannot be empty').max(1000, 'Message is too long') });
+
+adminRouter.post('/events/:id/messages', async (req, res) => {
+  const event = await findEvent(req.params.id);
+  const { body } = messageSchema.parse(req.body);
+  const { rows } = await pool.query(
+    `INSERT INTO event_messages (event_id, body) VALUES ($1, $2) RETURNING id, body, created_at AS "createdAt"`,
+    [event.id, body],
+  );
+  res.status(201).json(rows[0]);
 });

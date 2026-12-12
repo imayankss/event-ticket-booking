@@ -21,7 +21,7 @@ const BOOKING_SELECT = `
       'category', e.category, 'startsAt', e.starts_at) AS event
   FROM bookings b JOIN events e ON e.id = b.event_id`;
 
-const findBooking = async (id: number) =>
+export const findBooking = async (id: number) =>
   (await pool.query(`${BOOKING_SELECT} WHERE b.id = $1`, [id])).rows[0];
 
 export const bookingsRouter = Router();
@@ -94,9 +94,11 @@ bookingsRouter.get('/bookings/me', async (req, res) => {
   res.json(rows);
 });
 
-bookingsRouter.post('/bookings/:id/cancel', async (req, res) => {
-  const bookingId = parseId(req.params.id, 'Booking');
-
+/**
+ * Cancels a booking and returns its tickets to the event, all in one transaction.
+ * Pass `ownerId` to restrict it to the user who booked; admins pass nothing.
+ */
+export async function cancelBooking(bookingId: number, ownerId?: number) {
   await withTransaction(async (db) => {
     const { rows } = await db.query(
       `SELECT b.user_id, b.status, b.event_id, b.tickets, e.starts_at <= now() AS started
@@ -106,7 +108,9 @@ bookingsRouter.post('/bookings/:id/cancel', async (req, res) => {
     );
     const booking = rows[0];
     if (!booking) throw new HttpError(404, 'Booking not found');
-    if (booking.user_id !== req.user!.id) throw new HttpError(403, 'You can only cancel your own bookings');
+    if (ownerId !== undefined && booking.user_id !== ownerId) {
+      throw new HttpError(403, 'You can only cancel your own bookings');
+    }
     if (booking.status === 'cancelled') throw new HttpError(400, 'This booking is already cancelled');
     if (booking.started) throw new HttpError(400, 'This event has already started');
 
@@ -116,7 +120,10 @@ bookingsRouter.post('/bookings/:id/cancel', async (req, res) => {
       booking.tickets,
     ]);
   });
-
   await invalidateEvents();
-  res.json(await findBooking(bookingId));
+  return findBooking(bookingId);
+}
+
+bookingsRouter.post('/bookings/:id/cancel', async (req, res) => {
+  res.json(await cancelBooking(parseId(req.params.id, 'Booking'), req.user!.id));
 });

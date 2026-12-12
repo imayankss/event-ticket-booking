@@ -56,6 +56,16 @@ CREATE TABLE IF NOT EXISTS promo_codes (
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS promo_code TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS discount NUMERIC(10, 2) NOT NULL DEFAULT 0;
 
+-- Organizer branding and announcements.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS accent_color TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS tagline TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS event_messages (
+  id SERIAL PRIMARY KEY,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Retried or double-clicked bookings carry the same key and resolve to one booking.
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS bookings_user_idempotency_key ON bookings (user_id, idempotency_key);
