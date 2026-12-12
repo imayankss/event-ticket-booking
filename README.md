@@ -2,7 +2,7 @@
 
 A full-stack event ticket booking app built test-first for the Incubyte TDD kata. Users sign up, browse and search upcoming events, book tickets and cancel bookings. Admins manage events and seats.
 
-**Live demo:** _coming soon_
+**Live demo:** https://event-ticket-booking-gamma.vercel.app
 
 ![Events dashboard](docs/screenshots/03-events.png)
 
