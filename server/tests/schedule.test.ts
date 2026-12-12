@@ -30,11 +30,12 @@ describe('lineup and schedule', () => {
     const event = await createEvent();
     const item = (await addItem(event.id, { title: 'Talk', startsAt: inDays(1) })).body;
 
-    const asUser = await api().post(`/api/admin/events/${event.id}/schedule`).set('Authorization', await userAuth())
+    const user = await userAuth();
+    const asUser = await api().post(`/api/admin/events/${event.id}/schedule`).set('Authorization', user)
       .send({ title: 'X', startsAt: inDays(1) });
     expect(asUser.status).toBe(403);
 
     expect((await api().delete(`/api/admin/schedule/${item.id}`).set('Authorization', await adminAuth())).status).toBe(204);
-    expect((await api().get(`/api/events/${event.id}/schedule`).set('Authorization', await userAuth())).body).toEqual([]);
+    expect((await api().get(`/api/events/${event.id}/schedule`).set('Authorization', user)).body).toEqual([]);
   });
 });
